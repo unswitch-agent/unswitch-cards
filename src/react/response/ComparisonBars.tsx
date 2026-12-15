@@ -74,28 +74,32 @@ export function ComparisonBars({
           const display = item.displayValue ?? String(item.value);
           return (
             <div key={`${idx}:${item.label}`} className="uc-bar-col" role="listitem">
-              <span
-                className="uc-xs uc-tabular uc-nowrap"
-                style={{
-                  fontWeight: item.highlight ? 600 : 400,
-                  color: item.highlight ? accent : "var(--uc-ink-3)",
-                }}
-              >
-                {display}
-              </span>
-              <div
-                className="uc-bar-rect"
-                data-highlight={item.highlight ? "true" : "false"}
-                style={{
-                  height: `${pct}%`,
-                  ...(item.highlight ? { background: accent, borderColor: accent } : undefined),
-                }}
-                aria-hidden="true"
-              />
+              <div className="uc-bar-track">
+                <span
+                  className="uc-xs uc-tabular uc-nowrap"
+                  style={{
+                    fontWeight: item.highlight ? 600 : 400,
+                    color: item.highlight ? accent : "var(--uc-ink-3)",
+                    flexShrink: 0,
+                  }}
+                >
+                  {display}
+                </span>
+                <div
+                  className="uc-bar-rect"
+                  data-highlight={item.highlight ? "true" : "false"}
+                  style={{
+                    height: `${Math.round(pct * 0.78)}%`,
+                    ...(item.highlight ? { background: accent, borderColor: accent } : undefined),
+                  }}
+                  aria-hidden="true"
+                />
+              </div>
               <span
                 className="uc-xs uc-truncate"
                 style={{
                   maxWidth: "100%",
+                  flexShrink: 0,
                   fontWeight: item.highlight ? 500 : 400,
                   color: item.highlight ? "var(--uc-ink)" : "var(--uc-ink-2)",
                 }}

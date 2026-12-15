@@ -2,7 +2,74 @@
 
 Calm, accessible, schema-validated React UI cards and runtime chrome for AI agents.
 
-Built for [Unswitch](https://github.com/unswitch-agent/unswitch) and designed to drop cleanly into any React or TypeScript agent application—with zero Tailwind requirement, zero raw HTML rendering, zero remote assets, and a strict typed `onIntent()` security boundary.
+Built for [Unswitch](https://github.com/unswitch-agent/unswitch) and designed to drop cleanly into any React or TypeScript agent application—with zero Tailwind requirement, zero raw HTML rendering, zero remote assets, pure optical blur-fade motion (zero bounce), and a strict typed `onIntent()` security boundary.
+
+---
+
+## Live Card Showcase
+
+### Thinking Modes & Chat Chrome
+`ThinkingPill` (luminous orb + optical shimmer + blur phase crossfade), `RadarMonitor` (conic sweep + blurred upcoming queue), `BlurTextReveal`, `ToolCallRow` (smooth blur accordion trace), and `MessageActionBar`.
+
+![Thinking modes and chat chrome](assets/gifs/thinking-and-chrome.gif)
+
+---
+
+### ChangeSummary
+Hairline KPI strip with non-wrapping fluid units + quartic `NumberTicker`, edge-to-edge squared tick-meter goal bar, and filterable before/after deltas.
+
+![ChangeSummary card](assets/gifs/change-summary.gif)
+
+---
+
+### RecommendationCard
+Ranked recommendation with confidence rail, switchable alternatives with blur dissolve, strengths/tradeoffs, and active → committed receipt fold.
+
+![RecommendationCard](assets/gifs/recommendation-card.gif)
+
+---
+
+### DecisionCard
+Structured multi-field inputs — segmented choices, date ranges, interactive tag input, crisp rounded-square checkboxes, and switch — folding into a clean submitted receipt.
+
+![DecisionCard](assets/gifs/decision-card.gif)
+
+---
+
+### DraftCard
+Editable email/message/event composer with live tone tabs, recipient/attachment chips, and a `Review & Send` handoff into your host approval gate.
+
+![DraftCard](assets/gifs/draft-card.gif)
+
+---
+
+### ProgressTracker
+Precision segmented linear rail paired with hairline checklist rows and draw-in SVG checkmarks.
+
+![ProgressTracker](assets/gifs/progress-tracker.gif)
+
+---
+
+### CitedAnswer
+Editorial prose with inline numbered citations that highlight the linked claim and smoothly unfold the exact supporting quote.
+
+![CitedAnswer](assets/gifs/cited-answer.gif)
+
+---
+
+### ReviewThread
+Anchored document or contract clause annotation with foldable source notes, status dissolve, and inline reply.
+
+![ReviewThread](assets/gifs/review-thread.gif)
+
+---
+
+### RadialGauge & ComparisonBars (Light & Dark)
+Squared-segment semicircular goal gauge and hatched vertical comparison columns — themed automatically via portable `--uc-*` CSS variables, with standalone vector SVG export.
+
+![RadialGauge and ComparisonBars](assets/gifs/gauges-and-bars.gif)
+
+---
 
 ## Design principles
 
@@ -28,7 +95,6 @@ import "@unswitch/cards/styles.css";
 import {
   AgentCardsProvider,
   ChangeSummary,
-  RecommendationCard,
   ThinkingPill,
 } from "@unswitch/cards";
 
@@ -106,7 +172,7 @@ const spoken = cardToSpokenSummary(validated.type, validated.props);
 ```bash
 npm install
 npm run check      # typecheck, build dist/, run tests, build demo
-npm run dev:demo   # launch interactive playground
+npm run dev:demo   # launch interactive playground (supports ?card=<slug>&theme=light|dark)
 ```
 
 ## License
