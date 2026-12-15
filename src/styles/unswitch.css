@@ -1,0 +1,31 @@
+/* ==========================================================================
+   @unswitch/cards — Unswitch Token Adapter
+   Maps --uc-* tokens directly onto Unswitch's canonical tokens.css variables.
+   Import after "@unswitch/cards/styles.css" inside Unswitch.
+   ========================================================================== */
+
+.uc-root,
+[data-theme="dark"] .uc-root {
+  --uc-font: var(--font-sans, "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  --uc-mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  --uc-surface: var(--surface);
+  --uc-sunken: var(--sunken);
+  --uc-hover: var(--hover);
+  --uc-line: var(--line);
+  --uc-line-strong: var(--line-strong);
+  --uc-track: color-mix(in oklab, var(--ink) 10%, transparent);
+  --uc-ink: var(--ink);
+  --uc-ink-2: var(--ink-2);
+  --uc-ink-3: var(--ink-3);
+  --uc-accent: var(--accent);
+  --uc-accent-ink: var(--accent-ink);
+  --uc-accent-soft: var(--accent-soft);
+  --uc-accent-line: var(--accent-line);
+  --uc-ok: var(--ok);
+  --uc-ok-soft: var(--ok-soft);
+  --uc-warn: var(--warn);
+  --uc-warn-soft: var(--warn-soft);
+  --uc-bad: var(--bad);
+  --uc-bad-soft: var(--bad-soft);
+  --uc-shadow: var(--shadow-sm);
+}
