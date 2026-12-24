@@ -1,6 +1,6 @@
 {
   "name": "@unswitch/cards",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Calm, accessible, schema-validated React UI cards and runtime chrome for AI agents.",
   "license": "MIT",
   "author": "Mat Velloso",
@@ -49,12 +49,21 @@
       "types": "./dist/react/chrome/index.d.ts",
       "import": "./dist/react/chrome/index.js"
     },
+    "./tiles": {
+      "types": "./dist/tiles/index.d.ts",
+      "import": "./dist/tiles/index.js"
+    },
+    "./tiles/react": {
+      "types": "./dist/react/tiles/index.d.ts",
+      "import": "./dist/react/tiles/index.js"
+    },
     "./styles.css": "./dist/styles/cards.css",
+    "./styles/tiles.css": "./dist/styles/tiles.css",
     "./styles/unswitch.css": "./dist/styles/unswitch.css"
   },
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs => { fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('dist-demo', { recursive: true, force: true }); })\"",
-    "copy-styles": "node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/styles', { recursive: true }); fs.copyFileSync('src/styles/cards.css', 'dist/styles/cards.css'); fs.copyFileSync('src/styles/unswitch.css', 'dist/styles/unswitch.css'); })\"",
+    "copy-styles": "node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/styles', { recursive: true }); for (const name of ['cards', 'tiles', 'unswitch']) fs.copyFileSync('src/styles/' + name + '.css', 'dist/styles/' + name + '.css'); })\"",
     "build": "npm run clean && tsc -p tsconfig.build.json && npm run copy-styles",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
