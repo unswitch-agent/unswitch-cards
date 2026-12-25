@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { at, addDays, eventsOn, isDay, tasksInOrder, upcoming, endOf } from "../../tiles/time.js";
-import type { CalendarEvent, InboxMessage, TaskItem, TileContent, TileContentMap, TileSize } from "../../tiles/types.js";
+import type { CalendarEvent, ChartPoint, InboxMessage, TaskItem, TileContent, TileContentMap, TileSize } from "../../tiles/types.js";
 import { useTileHost } from "./host.js";
-import { Avatar, DayLine, FileSketch, Icon, iconOf, Spark, Wave } from "./marks.js";
+import { Avatar, DayLine, FileSketch, Icon, iconOf, named, Spark, Ticks, Wave, widthOf } from "./marks.js";
 
 /** How many rows of each type fit at each size. The catalog says the same in words. */
 const ROWS = {
@@ -10,6 +10,7 @@ const ROWS = {
   tasks: { small: 0, medium: 3, wide: 2, large: 5 },
   inbox: { small: 0, medium: 3, wide: 3, large: 6 },
   progress: { small: 0, medium: 2, wide: 2, large: 5 },
+  stats: { small: 1, medium: 3, wide: 6, large: 6 },
 } as const satisfies Record<string, Record<TileSize, number>>;
 
 export interface TilePlayer {
@@ -20,7 +21,10 @@ export interface TilePlayer {
 }
 
 const share = (part: number, whole: number) => whole ? part / whole : 0;
-const length = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+const length = (seconds: number) => {
+  const all = Math.round(seconds), two = (part: number) => String(part).padStart(2, "0"), hours = Math.floor(all / 3600), minutes = Math.floor(all / 60) % 60;
+  return hours ? `${hours}:${two(minutes)}:${two(all % 60)}` : `${minutes}:${two(all % 60)}`;
+};
 const average = (items: readonly { progress?: number }[]) => {
   const known = items.flatMap(({ progress }) => progress === undefined ? [] : [progress]);
   return known.length ? known.reduce((sum, progress) => sum + progress, 0) / known.length : undefined;
@@ -46,6 +50,16 @@ function PlayButton({ player }: { player?: TilePlayer }) {
   return <button type="button" className="uc-play" aria-label={player.playing ? strings.pause : strings.play} onClick={player.onToggle}><Icon name={player.playing ? "pause" : "play"} /></button>;
 }
 
+/** The largest words on a tile. They get smaller until they fit, and only then take a second line. */
+export function Big({ text, className, room, children }: { text: string; className?: string; room?: number; children?: ReactNode }) {
+  return <p className={className ? `uc-big ${className}` : "uc-big"} style={{ "--uc-len": Math.max(1, room ?? widthOf(text)).toFixed(2) } as CSSProperties}>{children ?? text}</p>;
+}
+
+/** The arrow says which way it went, the color whether that is welcome. */
+export function Change({ change, good }: { change?: string; good?: boolean }) {
+  return change ? <p className="uc-change" data-good={good} data-to={/^[+↑▲]/.test(change) ? "up" : /^[-–−↓▼]/.test(change) ? "down" : undefined}>{change}</p> : null;
+}
+
 export function Bar({ done }: { done: number }) {
   return <span className="uc-bar" aria-hidden><span style={{ width: `${Math.round(done * 100)}%` }} /></span>;
 }
@@ -62,7 +76,7 @@ function Rows({ rows }: { rows: { id: string; lead?: ReactNode; title: string; d
         <li key={id} data-strong={strong || undefined} data-struck={struck || undefined}>
           {lead}
           <span className="uc-row-text"><bdi>{title}</bdi>{said && <span className="uc-hidden">, {said}</span>}{detail && <span><bdi>{detail}</bdi></span>}{done !== undefined && <Bar done={done} />}</span>
-          {value && <span className="uc-row-value">{value}</span>}
+          {value && <span className="uc-row-value"><bdi>{value}</bdi></span>}
         </li>
       ))}
     </ul>
@@ -81,7 +95,8 @@ function NextEvent({ event }: { event: CalendarEvent }) {
   const today = eventsOn([event], now).length > 0;
   return (
     <div className="uc-next">
-      <p className="uc-big uc-at">{isDay(event.start) ? strings.allDay : clockParts(start).map(({ half, value }, index) => half ? <small key={index}>{value}</small> : value)}</p>
+      {isDay(event.start) ? <Big className="uc-at" text={strings.allDay} />
+        : <Big className="uc-at" text={clockParts(start).filter(({ half }) => !half).map(({ value }) => value).join("") + "0"}>{clockParts(start).map(({ half, value }, index) => half ? <small key={index}>{value}</small> : value)}</Big>}
       <p className="uc-lead"><bdi>{event.title}</bdi></p>
       <p className="uc-line">{[today ? soon(event.start) : day(start), event.place].filter(Boolean).join(" · ")}</p>
     </div>
@@ -146,7 +161,7 @@ function InboxFace({ content: { messages }, size }: { content: TileContentMap["i
   if (size === "medium") {
     const need = waiting(messages);
     return <Peek faces={[
-      { id: "count", face: <><p className="uc-big">{need.messages.length}</p><p className="uc-lead">{need.reply ? strings.toReply : strings.unread}</p></> },
+      { id: "count", face: <><Big text={String(need.messages.length)} /><p className="uc-lead">{need.reply ? strings.toReply : strings.unread}</p></> },
       ...need.messages.slice(0, ROWS.inbox.medium).map(({ id, from, subject }) => ({ id, face: <><p className="uc-lead"><bdi>{from}</bdi></p><p className="uc-text">{subject}</p></> })),
     ]} />;
   }
@@ -155,29 +170,59 @@ function InboxFace({ content: { messages }, size }: { content: TileContentMap["i
   }))} />;
 }
 
-function ChartFace({ content: { label, value, unit, points, bars }, size }: { content: TileContentMap["chart"]; size: Exclude<TileSize, "small"> }) {
+const largest = (points: readonly ChartPoint[]) => Math.max(0, ...points.map(({ value }) => value ?? 0));
+/** How much room the names under a chart have, in widths of a letter, on the narrowest phone. */
+const NAME_ROOM = { wide: 14, large: 24 } as const;
+/** Bars with names too long to stand under them lie down, one to a row. */
+function asRows({ points, bars }: TileContentMap["chart"], size: "wide" | "large"): boolean {
+  return !!bars && points.length <= (size === "wide" ? 4 : 8) && points.every(({ label, value }) => label && value !== null && value >= 0) && named(points, NAME_ROOM[size]).length < points.length;
+}
+
+function ChartFace({ content, size }: { content: TileContentMap["chart"]; size: Exclude<TileSize, "small"> }) {
+  const { locale } = useTileHost();
+  const { label, value, unit, points, bars } = content;
   const last = points.findLast(point => point.value !== null)?.value;
-  const headline = value ?? (bars || last === undefined || last === null ? undefined : `${last.toLocaleString()}${unit ? ` ${unit}` : ""}`);
-  const every = points.length <= 8 ? 1 : Math.ceil(points.length / 6);
-  const drawn = (
-    <div className="uc-plot">
-      <Spark points={points} bars={bars} />
-      {size !== "medium" && points.some(point => point.label) && (
-        <div className="uc-ticks" data-bars={bars || undefined}>
-          {points.map((point, index) => (size === "large" ? index % every === 0 : index === 0 || index === points.length - 1) && point.label ? <span key={index}>{point.label}</span> : null)}
-        </div>
-      )}
-    </div>
-  );
-  const words = <div className="uc-figure">{headline && <p className="uc-big">{headline}</p>}<p className="uc-line">{label}</p></div>;
+  const headline = value ?? (bars || last === undefined || last === null ? undefined : `${last.toLocaleString(locale)}${unit ? ` ${unit}` : ""}`);
+  const drawn = size !== "medium" && asRows(content, size)
+    ? <ul className="uc-bars">{points.map((point, index) => <li key={index}><bdi>{point.label}</bdi><Bar done={share(point.value ?? 0, largest(points))} /><span>{(point.value ?? 0).toLocaleString(locale)}</span></li>)}</ul>
+    : <div className="uc-plot"><Spark points={points} bars={bars} />{size !== "medium" && <Ticks points={points} bars={bars} room={NAME_ROOM[size]} />}</div>;
+  const words = <div className="uc-figure">{headline && <Big text={headline} />}<p className="uc-line">{label}</p></div>;
   return size === "wide" ? <div className="uc-split">{words}{drawn}</div> : <>{words}{drawn}</>;
 }
 
 function NumberFace({ content: { value, label, change, good, trend }, size }: { content: TileContentMap["number"]; size: Exclude<TileSize, "small"> }) {
-  const words = <div className="uc-figure"><p className="uc-big">{value}</p><p className="uc-line">{label}</p>{change && <p className="uc-change" data-good={good}>{change}</p>}</div>;
+  const words = <div className="uc-figure"><Big text={value} /><p className="uc-line">{label}</p><Change change={change} good={good} /></div>;
   if (size === "medium" || !trend?.length) return words;
   const drawn = <div className="uc-plot"><Spark points={trend} /></div>;
   return size === "wide" ? <div className="uc-split">{words}{drawn}</div> : <>{words}{drawn}</>;
+}
+
+const known = (points: readonly ChartPoint[] | undefined) => (points ?? []).filter(point => point.value !== null).length > 1;
+/** Columns and rows for so many figures. A wide tile is low, a large one is not. */
+const grid = (count: number, size: "wide" | "large") => size === "wide" ? (count <= 3 ? [count, 1] : count === 4 ? [2, 2] : [3, 2]) : count <= 3 ? [1, count] : [2, Math.ceil(count / 2)];
+
+function StatsFace({ content: { items }, size }: { content: TileContentMap["stats"]; size: Exclude<TileSize, "small"> }) {
+  const shown = items.slice(0, ROWS.stats[size]);
+  if (size === "medium") {
+    const [first, ...rest] = shown;
+    return first ? <>
+      <div className="uc-figure"><Big text={first.value} /><p className="uc-line">{first.label}</p></div>
+      {rest.length > 0 && <Rows rows={rest.map(({ id, label, value }) => ({ id, title: label, value }))} />}
+    </> : null;
+  }
+  const [columns = 1, lines = 1] = grid(shown.length, size);
+  // Side by side, all of them are as large as the longest one allows.
+  const room = Math.max(...shown.map(({ value }) => widthOf(value)));
+  return (
+    <ul className="uc-stats" style={{ "--uc-columns": columns, "--uc-lines": lines } as CSSProperties}>
+      {shown.map(({ id, label, value, change, good, trend }) => (
+        <li key={id}>
+          <div className="uc-figure"><Big text={value} room={room} /><p className="uc-line">{label}</p><Change change={change} good={good} /></div>
+          {size === "large" && known(trend) && <div className="uc-plot"><Spark points={trend ?? []} /></div>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function TodayFace({ content: { headline, text, events, tasks }, size }: { content: TileContentMap["today"]; size: Exclude<TileSize, "small"> }) {
@@ -222,6 +267,7 @@ function Body({ content, size, player }: { content: TileContent; size: Exclude<T
     }
     case "chart": return <ChartFace content={content} size={size} />;
     case "number": return <NumberFace content={content} size={size} />;
+    case "stats": return content.items.length ? <StatsFace content={content} size={size} /> : <p className="uc-lead">{strings.empty}</p>;
     case "progress":
       return content.items.length ? <Rows rows={content.items.slice(0, ROWS.progress[size]).map(({ id, title, detail, progress }) => ({ id, title, done: progress, ...(progress === undefined ? {} : { said: `${Math.round(progress * 100)}%` }), ...(size === "medium" ? {} : { detail }) }))} /> : <p className="uc-lead">{strings.empty}</p>;
   }
@@ -232,6 +278,7 @@ function total(content: TileContent, size: TileSize): number | undefined {
   switch (content.type) {
     case "inbox": return content.messages.length > ROWS.inbox[size] ? content.messages.length : undefined;
     case "tasks": return size === "medium" && content.items.length > 1 ? content.items.length : undefined;
+    case "stats": return content.items.length > ROWS.stats[size] ? content.items.length : undefined;
     case "list": case "progress": return content.items.length > (size === "medium" ? 1 : ROWS[content.type][size]) ? content.items.length : undefined;
     default: return undefined;
   }
@@ -241,7 +288,8 @@ function SmallFace({ content, name, player }: { content: TileContent; name?: Rea
   const { now, date } = useTileHost();
   const count = badge(content, now);
   const label = name && <p className="uc-name"><span>{name}</span></p>;
-  if (content.type === "number") return <div className="uc-face" data-type="number"><p className="uc-big">{content.value}</p>{label}</div>;
+  if (content.type === "number") return <div className="uc-face" data-type="number"><Big text={content.value} />{label}</div>;
+  if (content.type === "stats" && content.items[0]) return <div className="uc-face" data-type="stats"><Big text={content.items[0].value} />{label}</div>;
   if (content.type === "chart") return <div className="uc-face" data-type="chart"><div className="uc-plot"><Spark points={content.points} bars={content.bars} /></div>{label}</div>;
   if (content.type === "audio" && player) return <div className="uc-face" data-type="audio"><PlayButton player={player} />{label}</div>;
   return (
@@ -263,8 +311,8 @@ export function TileFace({ content, size, name, source, player }: { content: Til
   const note = source ?? (count ? strings.inAll.replace("{count}", String(count)) : undefined);
   return (
     <div className="uc-face" data-type={content.type} data-size={size}>
-      <Body content={content} size={size} player={player} />
-      {name && <p className="uc-name"><span>{name}</span>{note && <span>{note}</span>}</p>}
+      <div className="uc-body"><Body content={content} size={size} player={player} /></div>
+      {name && <p className="uc-name"><span>{name}</span>{note && <span data-count={source === undefined || undefined}>{note}</span>}</p>}
     </div>
   );
 }

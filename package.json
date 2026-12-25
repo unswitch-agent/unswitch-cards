@@ -67,9 +67,10 @@
     "build": "npm run clean && tsc -p tsconfig.build.json && npm run copy-styles",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
+    "check:faces": "tsx scripts/check-faces.tsx",
     "dev:demo": "vite --config vite.demo.config.ts",
     "build:demo": "vite build --config vite.demo.config.ts",
-    "check": "npm run typecheck && npm run build && npm test && npm run build:demo"
+    "check": "npm run typecheck && npm run build && npm test && npm run check:faces && npm run build:demo"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
@@ -90,6 +91,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
     "jsdom": "^26.0.0",
+    "playwright-core": "^1.66.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tsx": "^4.19.0",

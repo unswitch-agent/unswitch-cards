@@ -57,6 +57,7 @@ export const TILE_SCHEMAS = {
   audio: z.object({ type: z.literal("audio"), seconds: z.number().finite().min(0).max(86_400), title: maybe(200), transcript: maybe(2_000) }),
   chart: z.object({ type: z.literal("chart"), label: words(120), value: maybe(40), unit: maybe(24), bars: flag, points: points.refine(list => list.some(point => point.value !== null), "Give at least one number to draw.") }),
   number: z.object({ type: z.literal("number"), value: words(40), label: words(120), change: maybe(60), good: flag, trend: points.optional() }),
+  stats: z.object({ type: z.literal("stats"), items: rows({ label: words(120), value: words(40), detail: maybe(200), change: maybe(60), good: flag, trend: points.optional() }, 24) }),
   progress: z.object({ type: z.literal("progress"), items: rows({ title: words(300), detail: maybe(200), progress: z.preprocess(value => typeof value === "number" ? Math.min(1, Math.max(0, value)) : value ?? undefined, z.number().optional()) }, 100) }),
 } as const satisfies Record<TileType, z.ZodType<TileContent>>;
 

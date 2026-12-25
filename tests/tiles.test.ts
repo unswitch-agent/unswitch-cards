@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { at, columns, compileTilePrompt, dayKey, endOf, eventsOn, tasksInOrder, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES, tileToMarkdown, upcoming, validateTile } from "../src/tiles/index.js";
+import { at, columns, compileTilePrompt, dayKey, endOf, eventsOn, tasksInOrder, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES, tileAdvice, tileToMarkdown, upcoming, validateRefresh, validateTile } from "../src/tiles/index.js";
 
 const now = at(TILE_EXAMPLE_NOW);
 
@@ -87,6 +87,29 @@ describe("tile time", () => {
   it("orders open work by day and puts finished work last", () => {
     assert.deepEqual(tasksInOrder(TILE_CATALOG.tasks.example.items).map(item => item.id), ["t1", "t2", "t3", "t4", "t5", "t6"]);
   });
+});
+
+it("says what would read badly before it is saved, and has nothing to say about its own examples", () => {
+  for (const type of TILE_TYPES) assert.deepEqual(tileAdvice(TILE_CATALOG[type].example), [], type);
+  const bars = (labels: string[], more = {}) => tileAdvice(validateTile({ type: "chart", label: "Last night", bars: true, points: labels.map(label => ({ label, value: 5 })), ...more }));
+  assert.match(bars(["Nova score", "Pulse (bpm)", "Drift (ms)"]).join(), /different units.*stats tile/);
+  assert.match(bars(["Score", "Pulse (bpm)"]).join(), /different units/);
+  assert.deepEqual(bars(["Mon (min)", "Tue (min)"]), []);
+  assert.match(bars(["Mon", "Tue"], { value: "81 Nova · 84 Summit" }).join(), /value .*one short figure/);
+  assert.match(bars(["Mon"], { label: "May 3 · Pulse 52 bpm · Drift 31/44 ms · Core 0.9/1.4h · Rest 1.5/1.7h" }).join(), /label .*a few words/);
+  assert.match(tileAdvice({ type: "stats", items: [{ id: "a", label: "Sleep", value: "7 h 12" }, { id: "b", label: "Scores", value: "81 in Nova and 84 in Summit" }] }).join(), /items\.1\.value/);
+});
+
+it("knows how often each type can be brought up to date", () => {
+  for (const type of TILE_TYPES) {
+    const { repeats, refresh } = TILE_CATALOG[type];
+    assert.ok(repeats.includes("manual"), `${type} can be left alone`);
+    assert.deepEqual(validateRefresh(type, refresh), refresh, type);
+  }
+  assert.deepEqual(validateRefresh("stats", { every: "daily", more: 1 }), { every: "daily", at: "07:00" });
+  assert.deepEqual(validateRefresh("chart", { every: "weekly", at: "18:30", on: 5 }), { every: "weekly", at: "18:30", on: 5 });
+  assert.deepEqual(validateRefresh("list", { every: "hourly", at: "18:30" }), { every: "hourly" });
+  for (const [type, input, reason] of [["file", { every: "hourly" }, /manual, daily/], ["list", null, /manual, hourly/], ["list", { every: "daily", at: "25:00" }, /07:00/], ["list", { every: "weekly", on: 7 }, /weekday/]] as const) assert.throws(() => validateRefresh(type, input), reason);
 });
 
 it("writes the assistant's instructions from the catalog", () => {

@@ -19,11 +19,13 @@ const PATHS = {
   chart: "M5 4v15h15M8.5 15l3.5-4.5 3 2.5 4-6",
   other: "M6 3.5h8L18.5 8v12.5H6zM14 3.5V8h4.5",
   number: "M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16",
+  stats: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
   progress: "M4 7h16M4 12h10M4 17h6",
   play: "M8 5.5v13l10.5-6.5z",
   pause: "M8 5.5v13M16 5.5v13",
   check: "M5 12.5l4.5 4.5L19 7.5",
   back: "M14.5 6l-6 6 6 6",
+  close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   next: "M9.5 6l6 6-6 6",
   open: "M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4",
 } as const;
@@ -45,16 +47,49 @@ export function plot(points: readonly ChartPoint[], bars?: boolean) {
   return { low, high, y, step, x: (index: number) => bars ? (index + 0.5) * step : points.length === 1 ? 50 : index * step };
 }
 
+/** About how wide words are, as a share of their own font size. Letters differ, so this errs on the wide side. */
+export const widthOf = (text: string) => [...text].reduce((sum, letter) => sum + (/[\s.,:;'’!|·()ijl]/.test(letter) ? 0.32 : /[\d\p{Ll}\p{Sc}+–-]/u.test(letter) ? 0.58 : /[\p{Lu}%&@]/u.test(letter) ? 0.72 : 1.05), 0);
+
+/** Which points are named, so that no two names can touch: all of them, or every second or third one up to the last. `room` is a share of the font size too. */
+export function named(points: readonly ChartPoint[], room: number): number[] {
+  const all = points.flatMap(({ label }, index) => label ? [index] : []);
+  const longest = Math.max(0, ...all.map(index => widthOf(points[index]?.label ?? "") + 0.9));
+  const count = Math.floor(room / longest);
+  if (all.length <= Math.max(1, count)) return all;
+  // Two names always have room, one at each end.
+  const step = count < 3 ? all.length - 1 : Math.ceil(all.length / count);
+  return all.filter((_, index) => (all.length - 1 - index) % step === 0);
+}
+
+/** Names under a chart, each below its own point. A name gets as much room as there is up to the next one, and ends in dots after that. */
+export function Ticks({ points, bars, room }: { points: readonly ChartPoint[]; bars?: boolean; room: number }) {
+  const { x, step } = plot(points, bars);
+  const shown = named(points, room);
+  if (!shown.length) return null;
+  // Below every bar a name stands in the middle. Otherwise the outer ones line up with the edges, so none can leave the chart.
+  const middle = bars && shown.length === points.length;
+  const gap = Math.min(...shown.slice(1).map((index, before) => x(index) - x(shown[before] ?? 0))) / 100;
+  const width = middle ? step : shown.length < 2 ? 100 : 100 * gap / (1 + gap);
+  return (
+    <div className="uc-ticks" aria-hidden>
+      {shown.map(index => <span key={index} style={{ left: `${x(index)}%`, maxWidth: `calc(${width.toFixed(2)}% - 0.25rem)`, transform: `translateX(-${middle ? 50 : x(index)}%)` }}>{points[index]?.label}</span>)}
+    </div>
+  );
+}
+
 /** The shape of the numbers, with no axis. A tile opens the real chart. */
 export function Spark({ points, bars, marked }: { points: readonly ChartPoint[]; bars?: boolean; marked?: number }) {
-  const { x, y, step } = plot(points, bars);
+  const { x, y, step, low } = plot(points, bars);
+  // Two bars don't fill a wide tile between them.
+  const thick = Math.min(step * 0.72, 16);
   const line = points.map(({ value }, index) => value === null ? "" : `${index && points[index - 1]?.value !== null ? "L" : "M"}${x(index).toFixed(2)} ${y(value).toFixed(2)}`).join("");
   // A point with a gap on both sides has no line, so it is drawn as a dot.
   const alone = points.flatMap(({ value }, index) => value !== null && (points[index - 1]?.value ?? null) === null && (points[index + 1]?.value ?? null) === null ? [{ index, value }] : []);
   return (
     <svg className="uc-spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+      {bars && low < 0 && <path d={`M0 ${y(0)}H100`} stroke="currentColor" strokeWidth={1} opacity={0.45} vectorEffect="non-scaling-stroke" />}
       {bars ? points.map(({ value }, index) => value !== null && (
-        <rect key={index} x={x(index) - step * 0.36} width={step * 0.72} y={Math.min(y(value), y(0))} height={Math.max(0.8, Math.abs(y(value) - y(0)))} fill="currentColor" opacity={marked === undefined || marked === index ? 1 : 0.45} />
+        <rect key={index} x={x(index) - thick / 2} width={thick} y={Math.min(y(value), y(0))} height={Math.max(0.8, Math.abs(y(value) - y(0)))} fill="currentColor" opacity={marked === undefined || marked === index ? 1 : 0.45} />
       )) : <>
         <path d={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         {alone.map(({ index, value }) => <path key={index} d={`M${x(index)} ${y(value)}h0`} stroke="currentColor" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}

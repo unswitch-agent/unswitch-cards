@@ -1,6 +1,9 @@
-import type { TileContentMap, TileSpec, TileType } from "./types.js";
+import { TILE_REPEATS, type TileContentMap, type TileSpec, type TileType } from "./types.js";
 
 const EVERY = ["small", "medium", "wide", "large"] as const;
+const ANY = TILE_REPEATS;
+/** Making a file takes longer than reading a number, so it never happens every hour. */
+const SLOW = ["manual", "daily", "weekdays", "weekly"] as const;
 
 /** The moment the examples below are written for. */
 export const TILE_EXAMPLE_NOW = "2026-12-23T10:06";
@@ -27,7 +30,7 @@ const RUNWAY = [["Jul", 12.1], ["Aug", 12.4], ["Sep", 12.9], ["Oct", 13.1], ["No
 /** The one place that says which tiles exist and what each size shows. Change a view here and in its renderer together. */
 export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
   list: {
-    type: "list", label: "List", tone: "tint", sizes: EVERY, startsAt: "medium",
+    type: "list", label: "List", tone: "tint", sizes: EVERY, startsAt: "medium", repeats: ANY, refresh: { every: "daily", at: "07:00" },
     summary: "Any set of rows: places, prices, people, ideas.",
     whenToUse: "Things worth keeping in view that are not dated work, mail or events.",
     views: {
@@ -46,7 +49,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     ] },
   },
   tasks: {
-    type: "tasks", label: "Tasks", tone: "tint", sizes: EVERY, startsAt: "wide",
+    type: "tasks", label: "Tasks", tone: "tint", sizes: EVERY, startsAt: "wide", repeats: ANY, refresh: { every: "daily", at: "07:00" },
     summary: "Work with a state and, when it has one, a day.",
     whenToUse: "To-dos, project work, or anything that moves from to do to done.",
     views: {
@@ -60,7 +63,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "tasks", items: TASKS },
   },
   inbox: {
-    type: "inbox", label: "Inbox", tone: "accent", sizes: EVERY, startsAt: "medium",
+    type: "inbox", label: "Inbox", tone: "accent", sizes: EVERY, startsAt: "medium", repeats: ANY, refresh: { every: "hourly" },
     summary: "Messages, from one mailbox or picked by a rule.",
     whenToUse: "Unread mail, mail that needs a reply, or everything about one subject across accounts.",
     views: {
@@ -79,7 +82,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     ] },
   },
   calendar: {
-    type: "calendar", label: "Calendar", tone: "deep", sizes: EVERY, startsAt: "large",
+    type: "calendar", label: "Calendar", tone: "deep", sizes: EVERY, startsAt: "large", repeats: ANY, refresh: { every: "hourly" },
     summary: "Events, from one calendar or several.",
     whenToUse: "Anything with a start time or a day.",
     views: {
@@ -93,7 +96,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "calendar", events: EVENTS },
   },
   today: {
-    type: "today", label: "Today", tone: "deep", sizes: EVERY, startsAt: "large",
+    type: "today", label: "Today", tone: "deep", sizes: EVERY, startsAt: "large", repeats: ["manual", "daily", "weekdays"], refresh: { every: "daily", at: "07:00" },
     summary: "The day in one sentence, then what matters.",
     whenToUse: "A morning brief or a daily plan.",
     views: {
@@ -107,7 +110,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "today", headline: "Two decisions, one clash, and the number Maya wants", text: "Northstar now needs four weeks. Paying €8,400 brings it back to three.\nBoard prep and the design sync are both at 15:00.", events: EVENTS.slice(0, 4), tasks: TASKS.slice(0, 3) },
   },
   note: {
-    type: "note", label: "Note", tone: "paper", sizes: EVERY, startsAt: "medium",
+    type: "note", label: "Note", tone: "paper", sizes: EVERY, startsAt: "medium", repeats: ANY, refresh: { every: "manual" },
     summary: "A title and a passage of plain text.",
     whenToUse: "An answer, a summary or a note worth rereading.",
     views: {
@@ -121,7 +124,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "note", title: "Lisbon offsite", text: "18 people, three days in March.\nCasa do Rio is the only place with a room for the whole group.\nFlights are cheapest on Tuesday." },
   },
   file: {
-    type: "file", label: "File", tone: "paper", sizes: EVERY, startsAt: "medium",
+    type: "file", label: "File", tone: "paper", sizes: EVERY, startsAt: "medium", repeats: SLOW, refresh: { every: "manual" },
     summary: "A saved document, spreadsheet, presentation, picture or PDF.",
     whenToUse: "Something made in a chat or uploaded that should be one press away.",
     views: {
@@ -135,7 +138,7 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "file", kind: "slides", title: "Launch review", line: "What has to be true by Friday" },
   },
   audio: {
-    type: "audio", label: "Audio", tone: "deep", sizes: EVERY, startsAt: "wide",
+    type: "audio", label: "Audio", tone: "deep", sizes: EVERY, startsAt: "wide", repeats: SLOW, refresh: { every: "manual" },
     summary: "A recording that plays from the tile.",
     whenToUse: "A podcast, a spoken brief or a voice note.",
     views: {
@@ -149,21 +152,21 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
     example: { type: "audio", seconds: 160, title: "Morning brief", transcript: "Good morning. Two decisions are waiting for you, and two meetings clash at three." },
   },
   chart: {
-    type: "chart", label: "Chart", tone: "paper", sizes: EVERY, startsAt: "wide",
+    type: "chart", label: "Chart", tone: "paper", sizes: EVERY, startsAt: "wide", repeats: ANY, refresh: { every: "daily", at: "07:00" },
     summary: "One series over time or across groups.",
-    whenToUse: "A trend or a comparison where the shape matters more than each number.",
+    whenToUse: "A trend or a comparison where the shape matters more than each number, all in one unit.",
     views: {
       small: "The line on its own",
       medium: "The latest value and the line",
-      wide: "The latest value beside the line and its ends",
-      large: "The latest value above the line, every point named",
+      wide: "The latest value beside the line and its ends, or up to four named bars",
+      large: "The latest value above the line, with as many names as fit",
       full: "The chart with a readout for each point, and a table",
     },
-    fields: "label, unit?, bars?: true for groups, points: [{ label, value }]. Use null for a missing value. value? is the headline when it is not the last point.",
+    fields: "label: a few words, unit?, bars?: true for groups, points: [{ label, value }] that all share one unit, with short labels. Use null for a missing value. value? is one short figure for the headline when it is not the last point.",
     example: { type: "chart", label: "Runway in months", value: "14.2", points: RUNWAY },
   },
   number: {
-    type: "number", label: "Number", tone: "paper", sizes: EVERY, startsAt: "medium",
+    type: "number", label: "Number", tone: "paper", sizes: EVERY, startsAt: "medium", repeats: ANY, refresh: { every: "daily", at: "07:00" },
     summary: "One value that matters.",
     whenToUse: "A balance, a score, a count or a goal.",
     views: {
@@ -173,11 +176,30 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
       large: "The same, above its trend",
       full: "The value, its change and its trend",
     },
-    fields: "value as text with its unit, label, change?, good?: whether the change is welcome, trend?: numbers, oldest first.",
+    fields: "value: one short figure with its unit, such as 7 h 12, label: a few words, change?, good?: whether the change is welcome, trend?: numbers, oldest first.",
     example: { type: "number", value: "7 h 12", label: "Asleep last night", change: "+34 min", good: true, trend: [6.4, 7.1, 8, 7.6, 6.8, 6.5, 7.2].map(value => ({ value })) },
   },
+  stats: {
+    type: "stats", label: "Stats", tone: "paper", sizes: EVERY, startsAt: "wide", repeats: ANY, refresh: { every: "daily", at: "07:00" },
+    summary: "Several measures side by side, each with its own unit.",
+    whenToUse: "Two or more figures about one subject, such as sleep, health, money or a project. Never put different units in one chart.",
+    views: {
+      small: "The first value",
+      medium: "The first value, then the next two in short",
+      wide: "Up to six values with their names",
+      large: "Up to six values, with how each changed and its trend",
+      full: "Every value with its details, change and trend",
+    },
+    fields: "items: [{ label: two or three words, value: one short figure with its unit, such as 54 bpm, detail?, change?, good?: whether the change is welcome, trend?: numbers, oldest first }], the most important first.",
+    example: { type: "stats", items: [
+      { id: "s1", label: "Sleep score", value: "82", detail: "Better than most nights this month", change: "+6", good: true, trend: [77, 74, 80, 76, 75, 76, 82].map(value => ({ value })) },
+      { id: "s2", label: "Pulse", value: "54 bpm", change: "+2 bpm", good: false, trend: [51, 52, 52, 53, 51, 52, 54].map(value => ({ value })) },
+      { id: "s3", label: "Deep sleep", value: "48 min", detail: "The goal is 1 h", trend: [58, 55, 66, 50, 57, 52, 48].map(value => ({ value })) },
+      { id: "s4", label: "REM sleep", value: "1 h 34", trend: [88, 92, 96, 83, 101, 97, 94].map(value => ({ value })) },
+    ] },
+  },
   progress: {
-    type: "progress", label: "Progress", tone: "paper", sizes: EVERY, startsAt: "wide",
+    type: "progress", label: "Progress", tone: "paper", sizes: EVERY, startsAt: "wide", repeats: ANY, refresh: { every: "daily", at: "07:00" },
     summary: "How far along a few things are.",
     whenToUse: "Goals, long jobs, budgets or habits.",
     views: {

@@ -11,7 +11,7 @@ let root: Root;
 beforeEach(() => {
   dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
-  Object.assign(globalThis, { window, document: window.document, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node, requestAnimationFrame: (run: () => void) => { run(); return 0; }, CSS: { escape: (text: string) => text }, DOMRect: class { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} }, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, { window, document: window.document, AbortController: window.AbortController, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node, requestAnimationFrame: (run: () => void) => { run(); return 0; }, CSS: { escape: (text: string) => text }, DOMRect: class { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} }, IS_REACT_ACT_ENVIRONMENT: true });
   root = createRoot(window.document.getElementById("root") as HTMLElement);
 });
 afterEach(() => { act(() => root.unmount()); dom.window.close(); });
@@ -43,6 +43,34 @@ describe("tile faces", () => {
     assert.deepEqual([rows("inbox", "wide"), rows("inbox", "large")], [3, 4]);
     rows("list", "medium");
     assert.match(text(), /4 in all/);
+  });
+
+  it("shows several measures, each with its own unit", () => {
+    render(<TileFace content={example.stats.example} size="medium" name="Sleep" />);
+    assert.match(text(), /82Sleep score.*Pulse54 bpm.*Deep sleep48 min.*4 in all/);
+    render(<TileFace content={example.stats.example} size="large" name="Sleep" />);
+    assert.deepEqual([all(".uc-stats li").length, all(".uc-stats .uc-spark").length], [4, 4]);
+    assert.deepEqual(all(".uc-change").map(node => [node.textContent, node.dataset.to, node.dataset.good]), [["+6", "up", "true"], ["+2 bpm", "up", "false"]], "the arrow follows the number, the color says if it is welcome");
+    render(<TileView content={example.stats.example} />);
+    assert.match(text(), /Deep sleep48 minThe goal is 1 h/);
+  });
+
+  it("names bars beside them when the names are long, and never names two points that could touch", () => {
+    const bars = (labels: string[]) => ({ type: "chart" as const, label: "Hours", bars: true, points: labels.map((label, value) => ({ label, value })) });
+    render(<TileFace content={bars(["Launch", "Lisbon offsite", "Hiring plan"])} size="wide" name="x" />);
+    assert.deepEqual(all(".uc-bars li").map(node => node.textContent), ["Launch0", "Lisbon offsite1", "Hiring plan2"]);
+    render(<TileFace content={bars(["Mon", "Tue", "Wed"])} size="wide" name="x" />);
+    assert.deepEqual(all(".uc-ticks span").map(node => node.textContent), ["Mon", "Tue", "Wed"]);
+    render(<TileFace content={{ ...bars(Array.from({ length: 30 }, (_, day) => `Day ${day}`)), bars: false }} size="large" name="x" />);
+    const at = all(".uc-ticks span").map(node => Number(/\d+/.exec(node.textContent ?? "")));
+    assert.ok(at.length > 2 && at.length < 8 && at.at(-1) === 29, String(at));
+    assert.equal(new Set(at.slice(1).map((day, index) => day - (at[index] ?? 0))).size, 1, "evenly spread");
+  });
+
+  it("makes a long figure smaller, so its label and name keep their place", () => {
+    const room = (value: string) => { render(<TileFace content={{ type: "number", value, label: "Sleep" }} size="medium" name="x" />); return Number(all(".uc-big")[0]?.style.getPropertyValue("--uc-len")); };
+    assert.ok(room("81 Nova · 84 Summit") > 3 * room("84"));
+    assert.equal(all(".uc-body .uc-name").length, 0, "the name is outside what can be cut off");
   });
 
   it("shows tasks as a small board when it is wide", () => {
@@ -92,9 +120,9 @@ describe("tile pages", () => {
     render(<TileView content={example.tasks.example} onView={view => seen.push(view)} />);
     assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["To do 4", "Doing 1", "Done 1"]);
     press("Days");
-    assert.deepEqual(all(".uc-lane h3").map(node => node.textContent?.replace(/ \d+$/, "")), ["Today", "Tomorrow", "Fri", "Sat", "Sun", "Later", "No date"]);
+    assert.deepEqual(all(".uc-lane h3").map(node => node.textContent?.replace(/ \d+$/, "")), ["Today", "Tomorrow", "Fri", "Sat", "Sun", "Later", "No date", "Done"]);
     press("List");
-    assert.deepEqual(all(".uc-lane").map(node => node.getAttribute("aria-label")), ["Launch", "Lisbon offsite", "Board"]);
+    assert.deepEqual(all(".uc-lane").map(node => node.getAttribute("aria-label")), ["Today", "Tomorrow", "Later", "No date", "Done"], "one list, with what comes first on top");
     assert.equal(all(".uc-task").length, 6);
     assert.deepEqual(seen, ["days", "list"]);
   });
@@ -185,19 +213,109 @@ describe("tile pages", () => {
     assert.deepEqual(chosen, ["a", "b", "c"], "Shift ticks everything in between");
     click("[data-message=b]", { metaKey: true });
     assert.deepEqual([chosen, opened], [["a", "c"], []]);
-    assert.deepEqual([all(".uc-all")[0]?.textContent, all(".uc-all")[0]?.getAttribute("aria-checked")], ["2 chosen", "mixed"]);
+    assert.deepEqual([all(".uc-chosen p")[0]?.textContent, all(".uc-chosen .uc-all")[0]?.getAttribute("aria-checked")], ["2 chosen", "mixed"]);
     assert.deepEqual(all(".uc-tick").map(node => node.getAttribute("aria-checked")), ["true", "false", "true", "false"]);
     click("[data-message=d]");
     assert.deepEqual([chosen, opened], [["a", "c"], ["d"]]);
     act(() => { all(".uc-inbox")[0]?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     assert.deepEqual(chosen, [], "Escape lets go of the ticks before it closes the message");
     draw();
-    click(".uc-all");
+    click(".uc-inbox-tools .uc-all");
     assert.equal(chosen.length, 4);
-    click(".uc-all");
+    click(".uc-chosen .uc-all");
     assert.equal(chosen.length, 0);
     render(<TileView content={{ type: "inbox", messages }} />);
-    assert.equal(all(".uc-tick").length, 0);
+    assert.equal(all(".uc-tick, .uc-all, .uc-select").length, 0);
+  });
+
+  it("chooses messages by finger with Select or by resting on one, and keeps what to do with them in one bar", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const messages = ["a", "b", "c"].map(id => ({ id, from: "Ana", subject: `Dinner ${id}` }));
+    let chosen: string[] = [];
+    const opened: (string | undefined)[] = [], done: string[] = [];
+    const draw = () => render(<TileView content={{ type: "inbox", messages }} tools={<input />} chosen={chosen} onChosen={ids => { chosen = ids; }} onPick={id => opened.push(id)} messageBody={() => null}
+      chosenActions={<button type="button" onClick={() => { done.push(chosen.join()); chosen = []; }}>Archive</button>} quickActions={({ id }) => <button type="button">Delete {id}</button>} />);
+    const point = (id: string, type: string, more: object = {}) => act(() => { all(`[data-message=${id}]`)[0]?.dispatchEvent(Object.assign(new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, ...more }), { pointerType: "touch" })); });
+    const tap = (id: string) => { point(id, "pointerdown"); point(id, "pointerup"); point(id, "click"); draw(); };
+    draw();
+    assert.equal(all(".uc-quick").length, 3);
+    press("Select");
+    assert.match(all(".uc-chosen")[0]?.textContent ?? "", /0 chosen.*Tap the messages you want/);
+    assert.equal(all(".uc-inbox-tools[hidden]").length, 1, "the bar takes the place of the search and the folders");
+    assert.equal(all(".uc-quick").length, 0);
+    tap("a");
+    tap("b");
+    assert.deepEqual([chosen, opened], [["a", "b"], []], "a tap ticks while choosing");
+    tap("b");
+    tap("a");
+    assert.equal(all(".uc-chosen").length, 1, "taking out the last one is not the end of choosing");
+    tap("c");
+    press("Archive");
+    draw();
+    assert.deepEqual([done, all(".uc-chosen").length], [["c"], 0], "it ends once something was done");
+    tap("a");
+    assert.deepEqual(opened.splice(0), ["a"]);
+    press("Back to the list");
+    opened.length = 0;
+    point("b", "pointerdown");
+    act(() => context.mock.timers.tick(500));
+    draw();
+    point("b", "pointerup");
+    point("b", "click");
+    draw();
+    assert.deepEqual([chosen, opened], [["b"], []], "the click that ends the hold neither opens nor unticks it");
+    press("Stop choosing");
+    draw();
+    assert.deepEqual([chosen, all(".uc-chosen").length], [[], 0]);
+    point("c", "pointerdown", { clientX: 0, clientY: 0 });
+    point("c", "pointermove", { clientX: 0, clientY: 40 });
+    act(() => context.mock.timers.tick(500));
+    assert.deepEqual(chosen, [], "a finger that scrolls chooses nothing");
+  });
+
+  it("goes through messages with the arrow keys, and chooses all of them with the usual shortcut", () => {
+    const messages = ["a", "b", "c"].map(id => ({ id, from: "Ana", subject: `Dinner ${id}` }));
+    let chosen: string[] = [];
+    render(<TileView content={{ type: "inbox", messages }} onChosen={ids => { chosen = ids; }} />);
+    const key = (name: string, more: object = {}) => act(() => { dom.window.document.activeElement?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more })); });
+    const on = () => (dom.window.document.activeElement as HTMLElement | null)?.dataset.message;
+    act(() => all("[data-message=a]")[0]?.focus());
+    key("ArrowDown");
+    key("ArrowDown");
+    key("ArrowDown");
+    assert.equal(on(), "c");
+    key("ArrowUp");
+    assert.equal(on(), "b");
+    key("a", { metaKey: true });
+    assert.deepEqual(chosen, ["a", "b", "c"]);
+    render(<TileView content={{ type: "inbox", messages: messages.filter(({ id }) => id !== "b") }} onChosen={ids => { chosen = ids; }} />);
+    assert.equal(on(), "c", "once a message is gone, the keyboard is on the one that took its place");
+    render(<TileView content={{ type: "inbox", messages }} chosen={["a"]} onChosen={ids => { chosen = ids; }} />);
+    chosen = ["a"];
+    act(() => { (dom.window.document.activeElement as HTMLElement).blur(); dom.window.document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    assert.deepEqual(chosen, [], "Escape works wherever the focus is");
+  });
+
+  it("starts tasks as one list by date and leaves out the single day where there is little room", () => {
+    const wide = Object.getOwnPropertyDescriptor(dom.window.Element.prototype, "clientWidth");
+    Object.defineProperty(dom.window.HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 360 });
+    try {
+      const views: string[] = [], opened: string[] = [];
+      const items = [{ id: "a", title: "Late", status: "todo" as const, due: "2026-12-20", group: "Home" }, { id: "b", title: "Now", status: "todo" as const, due: "2026-12-23" }, { id: "c", title: "Soon", status: "doing" as const, due: "2026-12-30" }, { id: "d", title: "Some time", status: "todo" as const }, { id: "e", title: "Over", status: "done" as const }];
+      render(<TileView key="tasks" content={{ type: "tasks", items }} onView={view => views.push(view)} onPick={() => assert.fail("a tap opens the task at once")} onOpen={id => opened.push(id)} />);
+      assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["Overdue 1", "Today 1", "Later 1", "No date 1", "Done 1"]);
+      assert.match(text(), /Overdue · .*Home/);
+      act(() => { for (const type of ["pointerdown", "click"]) all(".uc-task-text")[1]?.dispatchEvent(Object.assign(new dom.window.MouseEvent(type, { bubbles: true }), { pointerType: "touch" })); });
+      assert.deepEqual([opened, views], [["b"], []]);
+      press("Board");
+      assert.deepEqual([views, all(".uc-lane").length], [["board"], 3], "a board is still there for who wants it");
+      render(<TileView key="calendar" content={example.calendar.example} view="day" />);
+      assert.equal(all(".uc-days button").length, 7, "the day comes with the strip of its week");
+      assert.deepEqual(all(".uc-calendar .uc-choices button").map(node => [node.textContent, node.getAttribute("aria-pressed")]), [["Week", "true"], ["Month", "false"]]);
+    } finally {
+      delete (dom.window.HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      assert.ok(wide);
+    }
   });
 
   it("says which event is chosen or opened, which days are in view, and where there is room", () => {
@@ -219,6 +337,106 @@ describe("tile pages", () => {
     press("Next");
     assert.deepEqual(ranges, ["12/21-12/28", "11/30-1/4", "12/28-2/1"]);
     assert.deepEqual(said.splice(0), [["pick", undefined]]);
+  });
+
+  describe("moving an event", () => {
+    const events = [{ id: "a", title: "Standup", start: "2026-12-23T09:00", end: "2026-12-23T10:00" }, { id: "b", title: "Fair", start: "2026-12-22", end: "2026-12-23" }, { id: "c", title: "Fixed", start: "2026-12-24T09:00" }];
+    const moved: unknown[] = [];
+    const clock = (value?: string) => value && (value.length === 10 ? value.slice(5) : `${new Date(value).getDate()} ${new Date(value).getHours()}:${String(new Date(value).getMinutes()).padStart(2, "0")}`);
+    // Seven days of 100 by 1000, from eight to six.
+    const draw = () => {
+      moved.length = 0;
+      render(<TileView content={{ type: "calendar", events }} movable={({ id }) => id !== "c"} onMove={({ id }, { start, end }) => moved.push([id, clock(start), clock(end)])} onCreate={(start, end) => moved.push(["new", clock(start.toISOString()), clock(end?.toISOString())])} onPick={id => moved.push(["pick", id])} />);
+      for (const [index, node] of all(".uc-day").entries()) node.getBoundingClientRect = () => ({ left: index * 100, right: index * 100 + 100, width: 100, top: 0, height: 1000 }) as DOMRect;
+    };
+    const point = (node: Element | Window | undefined, type: string, x: number, y: number, more: object = {}) => act(() => {
+      const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+      node?.dispatchEvent(Object.assign(event, { pointerType: "mouse", ...more }));
+    });
+    const named = (name: string) => all(".uc-event").find(node => node.textContent?.startsWith(name));
+    const drag = (node: Element | undefined, from: [number, number], to: [number, number], more?: object) => {
+      point(node, "pointerdown", ...from, more);
+      point(dom.window as unknown as Window, "pointermove", ...to);
+    };
+    const drop = () => point(dom.window as unknown as Window, "pointerup", 0, 0);
+
+    it("follows the mouse in steps of a quarter of an hour, and changes nothing before it is let go", () => {
+      draw();
+      drag(named("Standup"), [250, 130], [450, 244]);
+      assert.match(all(".uc-ghost")[0]?.textContent ?? "", /Standup.*10:15 – 11:15/, "held where it was taken");
+      assert.ok(named("Standup")?.hasAttribute("data-leaving"));
+      assert.deepEqual(moved, []);
+      drop();
+      act(() => named("Standup")?.click());
+      assert.deepEqual(moved, [["a", "25 10:15", "25 11:15"]], "letting go is not a click");
+      assert.equal(all(".uc-ghost").length, 0);
+      draw();
+      point(named("Standup"), "pointerdown", 250, 130);
+      point(dom.window as unknown as Window, "pointermove", 252, 131);
+      drop();
+      act(() => named("Standup")?.click());
+      assert.deepEqual(moved, [["pick", "a"]], "a click that shakes is a click");
+    });
+
+    it("stretches the end, moves whole days, and draws a new one", () => {
+      draw();
+      drag(named("Standup")?.parentElement?.querySelector(".uc-stretch") ?? undefined, [250, 198], [250, 351]);
+      drop();
+      drag(named("Standup")?.parentElement?.querySelector(".uc-stretch") ?? undefined, [250, 198], [250, 20]);
+      drop();
+      drag(named("Fair"), [250, -30], [350, -30]);
+      drop();
+      drag(all(".uc-day")[4], [450, 512], [450, 640]);
+      drop();
+      assert.deepEqual(moved, [["a", "23 9:00", "23 11:30"], ["a", "23 9:00", "23 9:15"], ["b", "12-23", "12-24"], ["new", "25 13:00", "25 14:30"]]);
+    });
+
+    it("leaves alone what can't be moved, and lets go on Escape", () => {
+      draw();
+      drag(named("Fixed"), [350, 110], [350, 400]);
+      drop();
+      drag(named("Standup"), [250, 130], [450, 244]);
+      act(() => { dom.window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape" })); });
+      drop();
+      assert.deepEqual(moved, []);
+      assert.equal(all(".uc-ghost").length, 0);
+    });
+
+    it("waits for a finger to rest, so the page can still be scrolled", context => {
+      context.mock.timers.enable({ apis: ["setTimeout"] });
+      draw();
+      const touch = { pointerType: "touch" };
+      drag(named("Standup"), [250, 130], [250, 230], touch);
+      act(() => context.mock.timers.tick(500));
+      drop();
+      assert.deepEqual(moved, []);
+      point(named("Standup"), "pointerdown", 250, 130, touch);
+      act(() => context.mock.timers.tick(500));
+      assert.equal(all(".uc-ghost").length, 1, "it shows that it is held");
+      const scroll = new dom.window.Event("touchmove", { bubbles: true, cancelable: true });
+      named("Standup")?.dispatchEvent(scroll);
+      assert.ok(scroll.defaultPrevented);
+      point(dom.window as unknown as Window, "pointermove", 250, 230);
+      drop();
+      assert.deepEqual(moved, [["a", "23 10:00", "23 11:00"]]);
+    });
+
+    it("moves with Alt and the arrows, and says where to", () => {
+      draw();
+      const key = (name: string, more: object = {}) => act(() => { named("Standup")?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more })); });
+      key("ArrowDown");
+      assert.equal(all(".uc-ghost").length, 0, "the arrows alone scroll the page");
+      key("ArrowDown", { altKey: true });
+      key("ArrowRight", { altKey: true });
+      key("ArrowDown", { altKey: true, shiftKey: true });
+      assert.match(all("[aria-live]").map(node => node.textContent).join(" "), /Thursday 24 December, 9:15 – 10:30, Press Enter/);
+      key("Enter");
+      assert.deepEqual(moved, [["a", "24 9:15", "24 10:30"]]);
+      key("ArrowUp", { altKey: true });
+      key("Escape");
+      key("Enter");
+      assert.equal(moved.length, 1);
+    });
   });
 
   it("chooses a task by its text and opens its details", () => {

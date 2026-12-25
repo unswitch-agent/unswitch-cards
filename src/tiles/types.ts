@@ -8,7 +8,7 @@ export type TileView = TileSize | "full";
 export const TILE_TONES = ["accent", "deep", "paper", "tint", "hot"] as const;
 export type TileTone = (typeof TILE_TONES)[number];
 
-export const TILE_TYPES = ["list", "tasks", "inbox", "calendar", "today", "note", "file", "audio", "chart", "number", "progress"] as const;
+export const TILE_TYPES = ["list", "tasks", "inbox", "calendar", "today", "note", "file", "audio", "chart", "number", "stats", "progress"] as const;
 export type TileType = (typeof TILE_TYPES)[number];
 
 export const TASK_STATUSES = ["todo", "doing", "done"] as const;
@@ -70,6 +70,20 @@ export interface ChartPoint {
   value: number | null;
 }
 
+/** One of several measures, each with its own unit. */
+export interface StatItem {
+  id: string;
+  label: string;
+  /** One short figure with its unit, such as 54 bpm. */
+  value: string;
+  detail?: string;
+  change?: string;
+  /** Whether the change is welcome. */
+  good?: boolean;
+  /** Oldest first. */
+  trend?: ChartPoint[];
+}
+
 export interface ProgressItem {
   id: string;
   title: string;
@@ -89,9 +103,22 @@ export interface TileContentMap {
   audio: { type: "audio"; seconds: number; title?: string; transcript?: string };
   chart: { type: "chart"; label: string; value?: string; unit?: string; bars?: boolean; points: ChartPoint[] };
   number: { type: "number"; value: string; label: string; change?: string; good?: boolean; trend?: ChartPoint[] };
+  stats: { type: "stats"; items: StatItem[] };
   progress: { type: "progress"; items: ProgressItem[] };
 }
 export type TileContent = TileContentMap[TileType];
+
+export const TILE_REPEATS = ["manual", "hourly", "daily", "weekdays", "weekly"] as const;
+export type TileRepeat = (typeof TILE_REPEATS)[number];
+/** When a tile is brought up to date. The person decides, the host does it. */
+export interface TileRefresh {
+  /** `manual` means only when the person asks. */
+  every: TileRepeat;
+  /** The time of day, as 07:00. An hourly tile has none. */
+  at?: string;
+  /** The weekday of a weekly tile, from 0 for Sunday to 6. */
+  on?: number;
+}
 
 /** One kind of tile, and exactly what each size of it shows. */
 export interface TileSpec<T extends TileType = TileType> {
@@ -102,6 +129,9 @@ export interface TileSpec<T extends TileType = TileType> {
   tone: TileTone;
   sizes: readonly TileSize[];
   startsAt: TileSize;
+  /** How often it can be brought up to date, and what a new one starts with. */
+  repeats: readonly TileRepeat[];
+  refresh: TileRefresh;
   views: Readonly<Record<TileView, string>>;
   /** The data, in words an assistant can follow. */
   fields: string;
@@ -109,7 +139,6 @@ export interface TileSpec<T extends TileType = TileType> {
 }
 
 export interface TileStrings {
-  all: string;
   allDay: string;
   board: string;
   back: string;
@@ -132,6 +161,8 @@ export interface TileStrings {
   later: string;
   list: string;
   month: string;
+  /** Said while an event is being moved with the keyboard. */
+  moveKeys: string;
   needsReply: string;
   next: string;
   noDate: string;
@@ -145,8 +176,11 @@ export interface TileStrings {
   previous: string;
   show: string;
   showAs: string;
+  select: string;
   /** {name} is replaced. */
   statusOf: string;
+  stopChoosing: string;
+  tapToChoose: string;
   thisWeek: string;
   todo: string;
   toReply: string;
@@ -157,7 +191,6 @@ export interface TileStrings {
 }
 
 export const DEFAULT_TILE_STRINGS: TileStrings = {
-  all: "All",
   allDay: "All day",
   board: "Board",
   back: "Back to the list",
@@ -176,6 +209,7 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   later: "Later",
   list: "List",
   month: "Month",
+  moveKeys: "Press Enter to move it here, or Escape to leave it",
   needsReply: "Needs a reply",
   next: "Next",
   noDate: "No date",
@@ -188,7 +222,10 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   previous: "Previous",
   show: "Show",
   showAs: "Show as",
+  select: "Select",
   statusOf: "Status of {name}",
+  stopChoosing: "Stop choosing",
+  tapToChoose: "Tap the messages you want",
   thisWeek: "This week",
   todo: "To do",
   toReply: "To reply",

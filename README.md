@@ -183,6 +183,7 @@ Tiles are the other half of the package: typed data that is drawn at four sizes 
 | `audio` | Play | Play and length | Play, wave and length | The same and first words | Player and transcript |
 | `chart` | The line | Latest value and line | Value beside the line | Value above the line | Readout and table |
 | `number` | The value | Value and change | Value beside its trend | Value above its trend | Value and trend |
+| `stats` | The first value | The first value, two in short | Up to six values | Up to six, with trends | Every value and trend |
 | `progress` | The average | Two bars | Two bars with details | Five bars | Every bar |
 
 The table is a summary of [`TILE_CATALOG`](src/tiles/registry.ts), which also says when to use each type, its fields and an example.
@@ -205,9 +206,13 @@ const content = validateTile(fromTheAssistant); // throws with the field that is
 - **Only shows.** A tile never fetches, asks or decides. Ticks and moves are handed to the host through `onStatus`, and message actions are drawn by the host. `messageBy` adds the address under a sender's name. A host that has the whole message can draw it with `messageBody`, which is asked only for the message that is open.
 - **Says what was chosen.** `onPick` names the message, task or event the person is on, `onOpen` asks for its details, `onCreate` gives a free half hour and `onRange` the days in view. With `chosen` and `onChosen`, messages can be ticked, several at a time. `tools` and `eventActions` are places for the host's own buttons. Leave any of them out and the page only shows.
 - **Only data.** `validateTile` drops fields it does not know, so markup and links cannot ride along. `compileTilePrompt()` writes the assistant's instructions from the same catalog.
+- **Good to read.** `tileAdvice(content)` says what would read badly, such as three figures in the place of one, or bars with different units. Hand it back to an assistant before you save. What is saved is drawn in any case.
+- **Up to date.** Each type says how often it can be brought up to date (`repeats`) and what a new one starts with (`refresh`). `validateRefresh(type, input)` checks what a person chose. The host does the work.
 - **Motion.** `useLiveTiles(ref)` makes tiles lean toward the pointer and lets faces take turns. `useFlip(ref, layout)` slides anything marked `data-flip` to its new place. Both do nothing when a person asks for less motion.
 
 To add a type: add its data to `types.ts` and `schemas.ts`, what each size shows to `registry.ts`, and its drawing to `src/react/tiles/`. The tests fail until every size is described and drawn.
+
+`npm run check:faces` draws every type at every size in Google Chrome, on four sizes of wall and as a page, with content that is hard to draw: very long words, other scripts, one row, eighty rows, gaps, nothing at all. It measures the words and fails when any is cut through, covers another or leaves its tile. Add content that broke to [`scripts/hard-tiles.ts`](scripts/hard-tiles.ts). `-- --photos <folder>` saves what it drew.
 
 ## Development
 

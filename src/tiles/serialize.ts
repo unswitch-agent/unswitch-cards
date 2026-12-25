@@ -17,6 +17,7 @@ export function tileToMarkdown(content: TileContent): string {
     case "audio": return [line(content.title, `${Math.round(content.seconds)} seconds`), content.transcript].filter(Boolean).join("\n\n");
     case "chart": return [line(`**${content.label}**`, content.value, content.unit), ...content.points.map(({ label, value }, index) => `- ${label ?? index + 1}: ${value ?? "no value"}`)].join("\n");
     case "number": return line(`**${content.value}**`, content.label, content.change);
+    case "stats": return content.items.map(({ label, value, detail, change }) => `- ${line(`**${value}**`, label, change, detail)}`).join("\n");
     case "progress": return content.items.map(({ title, detail, progress }) => `- ${line(title, detail, progress === undefined ? undefined : `${Math.round(progress * 100)}%`)}`).join("\n");
   }
 }

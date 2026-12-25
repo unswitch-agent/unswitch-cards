@@ -83,13 +83,18 @@
 .uc-open { position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
 .uc-open:focus-visible { outline: 2px solid var(--uc-on); outline-offset: -5px; }
 
-/* ---------- Faces ---------- */
+/* ---------- Faces ----------
+   A face is a body with the name under it. The body gets the room that is left and cuts off the rest, so nothing on a
+   tile can reach its name. Inside it, a part that doesn't fit is left out whole: columns wrap, and the second one is out
+   of sight. scripts/check-faces.tsx measures all of this in a browser, with content that is hard to draw. */
 
 .uc-face { display: flex; height: 100%; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.35; text-align: start; }
+.uc-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.5rem; overflow: clip; overflow-clip-margin: 3px; }
 .uc-name { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: space-between; gap: 0.625rem; margin-top: auto !important; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; }
-.uc-name > span:first-child { overflow-wrap: anywhere; }
-.uc-name span + span { overflow: hidden; color: var(--uc-soft); font-weight: 400; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
-.uc-big { flex-shrink: 0; font-size: clamp(1.75rem, 23cqmin, 4rem); font-weight: 200; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.uc-name > span:first-child { display: -webkit-box; overflow: hidden; min-width: 0; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-name span + span { max-width: 60%; flex-shrink: 0; overflow: hidden; color: var(--uc-soft); font-weight: 400; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+/* --uc-len says how wide the words are and --uc-room how much room they have, so long words are small and short ones large. */
+.uc-big { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: clamp(var(--uc-least, 1.125rem), min(var(--uc-most, 23cqmin), (var(--uc-room, 100cqw - 1.875rem)) / var(--uc-len, 3)), 4rem); font-weight: 200; letter-spacing: -0.045em; line-height: 1.08; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-lead { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: 1.125rem; font-weight: 350; letter-spacing: -0.018em; line-height: 1.22; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .uc-lead[data-lines="5"] { -webkit-line-clamp: 5; }
 .uc-lead[data-lines="2"] { -webkit-line-clamp: 2; }
@@ -97,20 +102,27 @@
 .uc-line { overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .uc-text { min-height: 0; flex: 0 1 auto; overflow: hidden; color: var(--uc-soft); mask-image: linear-gradient(#000 calc(100% - 1rem), transparent); overflow-wrap: anywhere; white-space: pre-line; padding-bottom: 0.5rem !important; }
 .uc-tile[data-size="large"] .uc-text { font-size: 1rem; line-height: 1.5; }
-.uc-split { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.25rem; }
+.uc-split { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.25rem; --uc-room: (100cqw - 3.125rem) / 2.25; }
 .uc-split > .uc-text { align-self: start; max-height: 100%; }
 .uc-split > .uc-dayline { align-self: center; }
-.uc-figure { min-width: 0; flex-shrink: 0; }
-.uc-figure .uc-line { margin-top: 0.25rem; white-space: normal; }
-.uc-change { margin-top: 0.25rem !important; font-size: 0.8125rem; font-weight: 600; }
-.uc-change[data-good="true"]::before { content: "▲ "; font-size: 0.6875rem; }
-.uc-change[data-good="false"]::before { content: "▼ "; font-size: 0.6875rem; }
+.uc-figure, .uc-next { display: flex; min-width: 0; min-height: 0; flex: 0 1 auto; flex-flow: column wrap; gap: 0.25rem; overflow: hidden; }
+:is(.uc-figure, .uc-next) > * { width: 100%; }
+.uc-figure .uc-line { display: -webkit-box; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-split .uc-figure .uc-line { -webkit-line-clamp: 3; }
+.uc-change { overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:is(.uc-tile[data-tone="paper"], .uc-view) .uc-change[data-good="true"] { color: var(--uc-t-good); }
+:is(.uc-tile[data-tone="paper"], .uc-view) .uc-change[data-good="false"] { color: var(--uc-t-hot); }
+.uc-change[data-to="up"]::before { content: "▲ "; font-size: 0.6875rem; }
+.uc-change[data-to="down"]::before { content: "▼ "; font-size: 0.6875rem; }
 
 .uc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.25rem; }
 .uc-count, .uc-date b { font-size: 1.75rem; font-weight: 250; letter-spacing: -0.04em; line-height: 0.95; font-variant-numeric: tabular-nums; }
 .uc-tile[data-size="small"] .uc-face { padding: 0.5rem 0.5625rem; }
+/* A status goes under a name it has no room beside, so neither is cut short. */
+.uc-name:has(> span + span:not([data-count])) { flex-wrap: wrap; row-gap: 0; }
+.uc-name span + span:not([data-count]) { max-width: 100%; }
 .uc-tile[data-size="small"] .uc-name > span { display: -webkit-box; overflow: hidden; font-size: 0.75rem; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.uc-tile[data-size="small"] .uc-big { font-size: clamp(0.9375rem, 27cqw, 2rem); letter-spacing: -0.03em; }
+.uc-tile[data-size="small"] .uc-big { --uc-least: 0.8125rem; --uc-most: 34cqw; --uc-room: 100cqw - 1.375rem; letter-spacing: -0.03em; }
 .uc-tile[data-size="small"] .uc-count { font-size: clamp(1.125rem, 28cqw, 1.75rem); }
 .uc-tile[data-size="small"][data-size] .uc-count[data-long] { font-size: clamp(0.9375rem, 21cqw, 1.375rem); }
 .uc-tile[data-size="small"] .uc-play { width: 2.25rem; height: 2.25rem; }
@@ -118,20 +130,23 @@
 
 /* A row that does not fit goes to a second column that is cut off, so no row is ever half shown. */
 .uc-rows { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; overflow: hidden; }
+/* Without it, a first row that is too high would still be shown, cut through. */
+:is(.uc-rows, .uc-lanes-mini ul)::before { width: 100%; content: ""; }
 .uc-rows li { display: flex; width: 100%; align-items: center; gap: 0.625rem; padding-block: 0.375rem; }
 .uc-rows li + li { box-shadow: 0 -1px var(--uc-hair); }
 .uc-row-text { min-width: 0; flex: 1; }
 .uc-row-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-row-text > bdi { font-size: 0.9375rem; }
-.uc-row-text > bdi + span { color: var(--uc-soft); font-size: 0.8125rem; }
-.uc-row-value { flex-shrink: 0; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.uc-row-text > bdi ~ span { color: var(--uc-soft); font-size: 0.8125rem; }
+.uc-row-value { max-width: 45%; flex-shrink: 0; overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 li[data-strong] .uc-row-text > bdi { font-weight: 600; }
 li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: line-through; }
-.uc-tile[data-size="medium"] .uc-rows bdi { display: -webkit-box; font-size: 0.875rem; line-height: 1.25; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-tile[data-size="medium"] .uc-row-text > bdi { display: -webkit-box; font-size: 0.875rem; line-height: 1.25; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-tile[data-size="medium"] .uc-face[data-type="stats"] .uc-row-text > bdi { display: block; white-space: nowrap; }
 /* A wide tile keeps each row to one line, so three of them fit on every screen. */
 .uc-tile[data-size="wide"] .uc-row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.625rem; }
 .uc-tile[data-size="wide"] .uc-row-text > bdi { max-width: 60%; flex-shrink: 0; }
-.uc-tile[data-size="wide"] .uc-row-text > bdi + span:not(.uc-bar) { width: 0; flex: 1; }
+.uc-tile[data-size="wide"] .uc-row-text > bdi ~ span:not(.uc-bar, .uc-hidden) { width: 0; flex: 1; }
 .uc-tile[data-size="wide"] .uc-row-text > bdi:only-child { max-width: 100%; }
 .uc-tile[data-size="wide"] .uc-bar { flex-basis: 100%; }
 .uc-bar { display: block; height: 3px; margin-top: 0.375rem; background: color-mix(in oklab, currentColor 18%, transparent); }
@@ -162,7 +177,7 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-peek > [data-gone] { transform: translateY(-104%); }
 .uc-peek .uc-line { white-space: normal; }
 
-.uc-next { display: flex; min-width: 0; flex-direction: column; gap: 0.375rem; }
+.uc-next { gap: 0.375rem; }
 .uc-next .uc-lead { -webkit-line-clamp: 2; }
 .uc-at small { margin-left: 0.125em; font-size: 0.4em; font-weight: 400; letter-spacing: 0; }
 .uc-dayline { position: relative; height: 3.25rem; flex-shrink: 0; margin-block: 0.375rem 0.25rem; }
@@ -177,20 +192,38 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-dayline span[data-end="start"] { transform: none; }
 .uc-dayline span[data-end="end"] { transform: translateX(-100%); }
 
-.uc-lanes-mini { display: grid; min-height: 0; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.uc-lanes-mini > div { min-width: 0; overflow: hidden; border-top: 3px solid var(--uc-hair); padding-top: 0.4375rem; }
+.uc-lanes-mini { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.uc-lanes-mini > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border-top: 3px solid var(--uc-hair); padding-top: 0.4375rem; }
 .uc-lanes-mini > [data-status="doing"] { border-color: var(--uc-mark); }
-.uc-lanes-mini p { display: flex; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.375rem !important; font-size: 0.8125rem; font-weight: 550; }
+.uc-lanes-mini ul { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; overflow: hidden; }
+.uc-lanes-mini p { display: flex; flex-shrink: 0; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.375rem !important; font-size: 0.8125rem; font-weight: 550; }
 .uc-lanes-mini p span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-lanes-mini p span + span { color: var(--uc-soft); font-weight: 400; }
 /* The space below is a border, because text past the second line would show through padding. */
-.uc-lanes-mini li { display: -webkit-box; overflow: hidden; margin-top: 0.3125rem; padding: 0.25rem 0.4375rem 0; border-bottom: 0.25rem solid transparent; background: color-mix(in oklab, var(--uc-on) 9%, transparent); font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-lanes-mini li { display: -webkit-box; width: 100%; overflow: hidden; margin-top: 0.3125rem; padding: 0.25rem 0.4375rem 0; border-bottom: 0.25rem solid transparent; background: color-mix(in oklab, var(--uc-on) 9%, transparent); font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-lanes-mini [data-status="done"] li { background: none; color: var(--uc-soft); text-decoration: line-through; }
 
-.uc-plot { display: flex; min-height: 0; flex: 1; flex-direction: column; color: var(--uc-mark); }
+.uc-plot { display: flex; min-width: 0; min-height: 1.75rem; flex: 1 1 0; flex-direction: column; color: var(--uc-mark); }
 .uc-spark { display: block; width: 100%; min-height: 0; flex: 1; overflow: visible; }
-.uc-ticks { display: flex; flex-shrink: 0; justify-content: space-between; padding-top: 0.375rem; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
-.uc-ticks[data-bars] { justify-content: space-around; }
+.uc-ticks { position: relative; height: 1.375rem; flex-shrink: 0; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.75rem; line-height: 1.2; }
+.uc-ticks span { position: absolute; bottom: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Bars with their names beside them. */
+.uc-bars { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: space-evenly; font-size: 0.8125rem; line-height: 1.3; }
+.uc-bars li { display: grid; min-width: 0; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) auto; align-items: center; gap: 0.625rem; }
+.uc-bars bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-bars .uc-bar { height: 0.625rem; margin: 0; background: none; }
+.uc-bars li > :last-child { min-width: 1.5rem; font-variant-numeric: tabular-nums; text-align: end; }
+
+/* Several figures. Each one gets the room of its own cell. */
+.uc-stats { display: grid; min-height: 0; flex: 1; grid-template: repeat(var(--uc-lines), minmax(0, 1fr)) / repeat(var(--uc-columns), minmax(0, 1fr)); gap: 0.625rem 1rem; --uc-room: (100cqw - 0.875rem) / var(--uc-columns) - 1rem; }
+.uc-stats li { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 0.375rem; overflow: clip; overflow-clip-margin: 3px; }
+.uc-stats .uc-plot { min-height: 1.125rem; }
+.uc-stats .uc-figure { gap: 0; }
+.uc-stats .uc-figure .uc-line { -webkit-line-clamp: 1; }
+.uc-stats .uc-big { --uc-most: 70cqh / var(--uc-lines) * 0.5; }
+.uc-tile[data-size="large"] .uc-stats { gap: 1rem 1.5rem; --uc-room: (100cqw - 0.375rem) / var(--uc-columns) - 1.5rem; }
+.uc-tile[data-size="large"] .uc-stats .uc-big { --uc-most: 11cqmin; }
 
 .uc-play { position: relative; z-index: 2; display: grid; width: 3.25rem; height: 3.25rem; flex-shrink: 0; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
 .uc-play .uc-icon { fill: currentColor; }
@@ -224,6 +257,23 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
 .uc-sketch[data-kind="chart"] u { width: auto; flex: 1; background: var(--uc-mark); opacity: 0.85; }
 .uc-sketch:is([data-kind="video"], [data-kind="other"]) { place-items: center; }
 
+/* A phone's tiles are low: names and labels keep to one line, so what the tile is about keeps its place. */
+@container uc-tile (height < 11rem) {
+  .uc-face[data-size]:not([data-type="note"], [data-type="today"]) > .uc-name > span:first-child, .uc-body > .uc-figure .uc-line { -webkit-line-clamp: 1; }
+  .uc-split .uc-figure .uc-line { -webkit-line-clamp: 2; }
+  .uc-lead, .uc-lead[data-lines="5"] { -webkit-line-clamp: 3; }
+  .uc-tile[data-size="medium"] .uc-sound { flex-direction: row; gap: 0.625rem; }
+  .uc-tile[data-size="medium"] .uc-play { width: 2.5rem; height: 2.5rem; }
+  .uc-tile[data-size="medium"] .uc-time { font-size: min(1.125rem, (100cqw - 5.5rem) / 4.4); }
+}
+@container uc-tile (height < 9.5rem) {
+  .uc-face:has(.uc-name > span + span:not([data-count])) :is(.uc-lead, .uc-lead[data-lines="5"]) { -webkit-line-clamp: 2; }
+}
+@container uc-tile (width < 12rem) {
+  .uc-name > [data-count] { display: none; }
+  .uc-tile[data-size="medium"] .uc-face[data-type="stats"] .uc-rows li { gap: 0.375rem; }
+  .uc-tile[data-size="medium"] .uc-face[data-type="stats"] .uc-row-text > bdi { font-size: 0.8125rem; }
+}
 /* Too small for a readable name. The icon stays, and the link keeps its full name for assistive technology. */
 @container uc-tile (width < 5.5rem) and (height < 5.5rem) {
   .uc-face .uc-name { display: none; }
@@ -284,27 +334,45 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-lanes:not([data-view="list"]) .uc-task-text { font-size: 1rem; }
 /* The lane already names the state, so only the arrow that moves the card is left. */
 .uc-lanes:not([data-view="list"]) .uc-task select { width: 2.75rem; padding: 0; appearance: none; background: linear-gradient(45deg, transparent 49%, currentColor 51%) calc(50% - 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat, linear-gradient(-45deg, transparent 49%, currentColor 51%) calc(50% + 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat; text-indent: 100%; overflow: hidden; white-space: nowrap; }
-/* On a narrow page the details say the status, so the words get its room. */
-@container uc-view (width < 34rem) { .uc-lanes:not([data-view="list"]) .uc-task .uc-step + select { display: none; } }
+/* On a narrow page the details say the status, so the words get its room. A tap on the words opens them. */
+@container uc-view (width < 34rem) { .uc-task .uc-details + select { display: none; } }
+@media (hover: none) { .uc-view .uc-task > .uc-details { display: none !important; } }
 .uc-task[draggable] { cursor: grab; }
 .uc-lane[data-over] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
 
 /* Inbox: a list beside the open message. A narrow page shows one at a time. */
-.uc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; min-height: 2.75rem; margin-bottom: 0.5rem; }
-.uc-view .uc-all { padding-inline: 0.75rem; }
-.uc-inbox-list .uc-choices { margin-bottom: 0.75rem; }
+.uc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.25rem; min-height: 2.75rem; margin-bottom: 0.75rem; }
+.uc-inbox-tools[hidden] { display: none; }
+.uc-inbox-tools > :is(.uc-select, .uc-all) { margin-inline-start: auto; }
+.uc-view .uc-all { padding-inline: 0.625rem; }
+/* A mouse has a box on every message all the time. A finger asks for them with Select, or by resting on a message. */
+.uc-inbox-list { --uc-boxes: 0rem; }
+@media (hover: hover) { .uc-inbox-list[data-boxes] { --uc-boxes: 2.375rem; } .uc-view .uc-inbox-tools > .uc-select { display: none; } }
+@media (hover: none) { .uc-inbox-tools > .uc-all { display: none !important; } }
+.uc-inbox-list[data-choosing] { --uc-boxes: 2.375rem; }
 .uc-inbox-list li { position: relative; border-radius: var(--uc-t-radius); }
-.uc-message { display: grid !important; width: 100%; grid-template-columns: 2.75rem minmax(0, 1fr) auto; gap: 0.125rem 0.875rem; align-items: start; border-radius: var(--uc-t-radius); padding: 0.75rem; }
+.uc-inbox-list li[data-unread]::before { position: absolute; top: 0.875rem; bottom: 0.875rem; left: 0; width: 3px; background: var(--uc-t-accent); content: ""; }
+.uc-message { display: grid !important; width: 100%; grid-template-columns: 2.75rem minmax(0, 1fr) auto; gap: 0.125rem 0.875rem; align-items: start; border-radius: var(--uc-t-radius); padding: 0.75rem 0.75rem 0.75rem calc(0.75rem + var(--uc-boxes)); transition: padding 0.2s var(--uc-t-ease); user-select: none; -webkit-touch-callout: none; }
 .uc-message:hover { background: color-mix(in oklab, var(--uc-t-paper) 60%, transparent); }
 .uc-inbox-list .uc-avatar { width: 2.75rem; height: 2.75rem; grid-row: span 3; font-size: 0.9375rem; }
-/* The box lies over the picture. It shows when the pointer is on the row, and on every row once one has a tick. */
-.uc-tick { position: absolute !important; z-index: 1; top: 0.75rem; left: 0.75rem; display: grid !important; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: var(--uc-t-radius); background: var(--uc-t-paper) !important; opacity: 0; }
-.uc-inbox-list[data-choosing] .uc-tick, .uc-inbox-list li:hover .uc-tick, .uc-tick:focus-visible { opacity: 1; }
+.uc-tick { position: absolute !important; z-index: 1; top: 0.75rem; left: 0.125rem; display: grid !important; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: var(--uc-t-radius); }
+@media (hover: none) { .uc-inbox-list:not([data-choosing]) .uc-tick { visibility: hidden; } }
 .uc-inbox-list li[data-chosen] { background: color-mix(in oklab, var(--uc-t-accent) 14%, transparent); }
-@media (hover: none) { .uc-inbox-list:not([data-choosing]) li:hover .uc-tick { opacity: 0; } }
+/* What can be done with the chosen ones takes the place of the controls, and stays while the list goes by. */
+.uc-chosen { position: sticky; z-index: 3; top: 0; margin-bottom: 0.75rem; border-radius: var(--uc-t-radius); padding: 0.25rem; background: var(--uc-t-paper); box-shadow: 0 0.75rem 1.5rem -1rem rgb(0 0 0 / 0.5), 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
+.uc-chosen > div:first-child { display: flex; align-items: center; gap: 0.25rem; }
+.uc-chosen > div:first-child > p { flex: 1; font-weight: 550; }
+.uc-chosen-actions { display: grid; min-height: 3.5rem; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: stretch; border-top: 1px solid var(--uc-t-line); padding-top: 0.25rem; }
+.uc-chosen-actions > p { align-self: center; padding-inline: 0.75rem; color: var(--uc-t-ink-2); font-size: 0.9375rem; }
+/* The few things to do with a message at once lie over its time, for a mouse and the keyboard. */
+.uc-quick { position: absolute; top: 0.375rem; right: 0.375rem; display: none; border-radius: var(--uc-t-radius); background: var(--uc-t-paper); box-shadow: 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
+@media (hover: hover) { .uc-inbox-list li:is(:hover, :focus-within) > .uc-quick { display: flex; } }
 .uc-from { overflow: hidden; font-size: 1.0625rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 [data-unread] .uc-from { font-weight: 620; }
-.uc-inbox-list time { padding-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
+.uc-message > * { min-width: 0; }
+/* The word for “unread” sits after a long name. This keeps it inside, where it takes no room. */
+.uc-message .uc-from { position: relative; }
+.uc-inbox-list time { white-space: nowrap; padding-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
 .uc-subject { overflow: hidden; grid-column: 2 / -1; color: var(--uc-t-ink-2); font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
 .uc-flags { display: flex; flex-wrap: wrap; grid-column: 2 / -1; gap: 0.125rem 0.75rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
 .uc-flags b { color: var(--uc-t-hot); font-weight: 550; }
@@ -312,6 +380,7 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-reader h3 { font-size: 1.875rem; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
 .uc-reader-from { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem !important; }
 .uc-reader-from .uc-avatar { width: 2.75rem; height: 2.75rem; }
+.uc-reader-from > :not(.uc-avatar) { min-width: 0; overflow-wrap: anywhere; }
 .uc-reader-from small { display: block; color: var(--uc-t-ink-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .uc-reader .uc-prose { color: var(--uc-t-ink); }
 .uc-reader-back { margin: 0 0 0.75rem -0.5rem !important; }
@@ -351,6 +420,19 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-slot { position: absolute; padding: 1px 2px 1px 0; }
 .uc-view .uc-event { display: block; width: 100%; min-height: 1.5rem; height: 100%; overflow: hidden; border-radius: var(--uc-t-radius); padding: 0.25rem 0.4375rem; background: var(--uc-t-fill-tint); color: var(--uc-t-ink); font-size: 0.875rem; line-height: 1.2; }
 .uc-view .uc-event[data-major] { background: var(--uc-t-fill-accent); color: #fff; }
+/* An event that can be moved follows the pointer as a copy, and stays pale where it was until it is let go. */
+.uc-event[data-movable] { cursor: grab; touch-action: pan-x pan-y; user-select: none; -webkit-touch-callout: none; }
+.uc-event[data-leaving] { opacity: 0.45; }
+.uc-hours[data-held], .uc-hours[data-held] * { cursor: grabbing; user-select: none; }
+.uc-ghost { z-index: 3; pointer-events: none; }
+.uc-slot.uc-ghost { right: 0; left: 0; }
+.uc-view .uc-ghost .uc-event { background: var(--uc-t-fill-accent); box-shadow: 0 0.75rem 1.5rem -0.5rem rgb(0 0 0 / 0.5); color: #fff; }
+.uc-allday .uc-ghost { margin-top: 0.125rem; }
+.uc-stretch { position: absolute; right: 0; bottom: 0; left: 0; height: 0.5rem; cursor: ns-resize; }
+[data-short] .uc-stretch { height: 0.3125rem; }
+.uc-stretch::after { position: absolute; bottom: 0.1875rem; left: calc(50% - 0.75rem); width: 1.5rem; height: 2px; border-radius: 1px; background: currentColor; content: ""; opacity: 0; }
+.uc-slot:hover .uc-stretch::after { opacity: 0.6; }
+@media (pointer: coarse) { .uc-stretch { display: none; } }
 /* What is over steps back. With several calendars, each event has its calendar's color. */
 .uc-view .uc-event[data-over] { background: color-mix(in oklab, var(--uc-t-fill-tint) 38%, var(--uc-t-paper)); color: var(--uc-t-ink-2); }
 .uc-event[data-shade="0"], .uc-calendars [data-shade="0"] { --uc-shade: #185ccc; }
@@ -372,6 +454,11 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 @keyframes uc-away { from { opacity: 0; transform: scale(1.16); } }
 @keyframes uc-beside { from { opacity: 0; transform: translateX(var(--uc-side, 3.5rem)); } }
 
+/* As many whole lines of the title as there is room for, then the time when it still fits. */
+.uc-slot { container: uc-slot / size; }
+.uc-view .uc-slot .uc-event { display: flex; flex-flow: column wrap; }
+.uc-slot .uc-event > * { width: 100%; }
+.uc-slot .uc-event > span { max-height: max(1.2em, round(down, 100cqh - 0.625rem, 1.2em)); }
 .uc-event span { display: block; overflow: hidden; font-weight: 550; overflow-wrap: anywhere; }
 .uc-event small { display: block; overflow: hidden; font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .uc-event[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--uc-t-ink); }
@@ -398,7 +485,14 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-month small[data-major] { font-weight: 600; }
 .uc-month i { display: none; }
 
+@container uc-view (width < 56rem) {
+  .uc-calendar .uc-tools { gap: 0.25rem 0.5rem; margin-bottom: 0.75rem; }
+  .uc-calendar .uc-tools h3 { min-width: 8rem; font-size: 1.375rem; }
+  .uc-calendar .uc-steps { gap: 0; }
+  .uc-calendars { gap: 0.25rem 1rem; margin-bottom: 0.75rem; font-size: 0.875rem; }
+}
 @container uc-view (width < 44rem) {
+  .uc-calendar .uc-tools > .uc-choices { flex: 1; }
   .uc-hours[data-days="7"] .uc-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin-bottom: 1rem; }
   .uc-hours[data-days="7"] .uc-days button { min-height: 4rem; padding: 0.4375rem 0; background: var(--uc-t-paper); font-size: 0.8125rem; text-align: center; }
   .uc-hours[data-days="7"] .uc-days button:first-child { grid-column-start: 1; }
@@ -420,15 +514,20 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-chart { max-width: 60rem; }
 .uc-chart figcaption { display: flex; flex-direction: column; margin-bottom: 1rem; }
 .uc-chart figcaption .uc-line { font-size: 1rem; }
-.uc-chart figcaption b { font-size: clamp(2.5rem, 8cqw, 4rem); font-weight: 200; letter-spacing: -0.05em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.uc-view .uc-big { --uc-least: 1.5rem; --uc-most: 4rem; --uc-room: 100cqw - 1rem; color: var(--uc-t-ink); }
 .uc-chart-area { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.75rem; }
 .uc-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--uc-t-ink-2); font-size: 0.8125rem; line-height: 1; text-align: end; font-variant-numeric: tabular-nums; }
 .uc-canvas { position: relative; display: flex; height: clamp(12rem, 40cqw, 22rem); background: linear-gradient(var(--uc-t-line), var(--uc-t-line)) top / 100% 1px no-repeat, linear-gradient(var(--uc-t-line), var(--uc-t-line)) center / 100% 1px no-repeat, linear-gradient(var(--uc-t-line), var(--uc-t-line)) bottom / 100% 1px no-repeat; color: var(--uc-t-accent); touch-action: pan-y; }
 .uc-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--uc-t-ink-2); pointer-events: none; }
 .uc-point { position: absolute; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border: 2px solid var(--uc-t-paper); border-radius: 50%; background: currentColor; pointer-events: none; }
-.uc-chart .uc-ticks { position: relative; display: block; height: 1.5rem; grid-column: 2; }
-.uc-chart .uc-ticks span { position: absolute; transform: translateX(-50%); }
-.uc-chart .uc-ticks:not([data-bars]) span:first-child { transform: none; }
+.uc-chart .uc-ticks { height: 1.5rem; grid-column: 2; font-size: 0.8125rem; }
+.uc-stat-page { display: grid; gap: 2.5rem 3rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.uc-stat-page li { min-width: 0; border-top: 1px solid var(--uc-t-line); padding-top: 0.875rem; }
+.uc-stat-page .uc-big { --uc-most: 3rem; --uc-room: min(100cqw, 17rem) - 1rem; }
+.uc-stat-page .uc-line { white-space: normal; overflow-wrap: anywhere; }
+.uc-stat-page .uc-canvas { height: 6rem; }
+.uc-stat-name { font-size: 1.0625rem; overflow-wrap: anywhere; }
+
 .uc-chart details { margin-top: 1rem; color: var(--uc-t-ink-2); font-size: 0.9375rem; }
 .uc-chart summary { display: inline-flex; min-height: 2.75rem; align-items: center; cursor: pointer; }
 .uc-chart table { width: 100%; max-width: 30rem; border-collapse: collapse; color: var(--uc-t-ink); }
