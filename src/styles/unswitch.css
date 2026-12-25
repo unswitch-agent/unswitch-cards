@@ -29,3 +29,21 @@
   --uc-bad-soft: var(--bad-soft);
   --uc-shadow: var(--shadow-sm);
 }
+
+/* Tiles are not inside .uc-root, so a wall or a page can hold them directly. */
+.uc-tile,
+.uc-view,
+.uc-wall-box {
+  --uc-t-paper: var(--surface);
+  --uc-t-ground: var(--sunken);
+  --uc-t-ink: var(--ink);
+  --uc-t-ink-2: var(--ink-2);
+  --uc-t-line: var(--line);
+  --uc-t-accent: var(--accent);
+  --uc-t-hot: var(--bad);
+  --uc-t-good: var(--ok);
+  --uc-t-fill-accent: var(--tile-accent);
+  --uc-t-fill-deep: var(--tile-deep);
+  --uc-t-fill-hot: var(--tile-hot);
+  --uc-t-fill-tint: var(--tile-tint);
+}

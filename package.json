@@ -1,6 +1,6 @@
 {
   "name": "@unswitch/cards",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Calm, accessible, schema-validated React UI cards and runtime chrome for AI agents.",
   "license": "MIT",
   "author": "Mat Velloso",
@@ -49,18 +49,28 @@
       "types": "./dist/react/chrome/index.d.ts",
       "import": "./dist/react/chrome/index.js"
     },
+    "./tiles": {
+      "types": "./dist/tiles/index.d.ts",
+      "import": "./dist/tiles/index.js"
+    },
+    "./tiles/react": {
+      "types": "./dist/react/tiles/index.d.ts",
+      "import": "./dist/react/tiles/index.js"
+    },
     "./styles.css": "./dist/styles/cards.css",
+    "./styles/tiles.css": "./dist/styles/tiles.css",
     "./styles/unswitch.css": "./dist/styles/unswitch.css"
   },
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs => { fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('dist-demo', { recursive: true, force: true }); })\"",
-    "copy-styles": "node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/styles', { recursive: true }); fs.copyFileSync('src/styles/cards.css', 'dist/styles/cards.css'); fs.copyFileSync('src/styles/unswitch.css', 'dist/styles/unswitch.css'); })\"",
+    "copy-styles": "node -e \"import('node:fs').then(fs => { fs.mkdirSync('dist/styles', { recursive: true }); for (const name of ['cards', 'tiles', 'unswitch']) fs.copyFileSync('src/styles/' + name + '.css', 'dist/styles/' + name + '.css'); })\"",
     "build": "npm run clean && tsc -p tsconfig.build.json && npm run copy-styles",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
+    "check:faces": "tsx scripts/check-faces.tsx",
     "dev:demo": "vite --config vite.demo.config.ts",
     "build:demo": "vite build --config vite.demo.config.ts",
-    "check": "npm run typecheck && npm run build && npm test && npm run build:demo"
+    "check": "npm run typecheck && npm run build && npm test && npm run check:faces && npm run build:demo"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
@@ -76,11 +86,13 @@
     }
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
     "jsdom": "^26.0.0",
+    "playwright-core": "^1.66.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tsx": "^4.19.0",

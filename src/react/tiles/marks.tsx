@@ -1,0 +1,149 @@
+import type { ReactNode } from "react";
+import { columns, dayKey, endOf, eventsOn, hours, isDay, at } from "../../tiles/time.js";
+import type { CalendarEvent, ChartPoint, TileContent, TileFileKind } from "../../tiles/types.js";
+import { useTileHost } from "./host.js";
+
+const PATHS = {
+  list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+  tasks: "M4 6.5l1.5 1.5L8.5 5M4 14.5l1.5 1.5L8.5 13M12 7h8M12 15h8",
+  inbox: "M4 13l2.4-7.2A1 1 0 0 1 7.3 5h9.4a1 1 0 0 1 1 .8L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h4.5l1.5 2.5h4l1.5-2.5H20",
+  calendar: "M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7",
+  today: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4",
+  note: "M6 4h12v16H6zM9 8.5h6M9 12h6M9 15.5h3.5",
+  document: "M6 3.5h8L18.5 8v12.5H6zM14 3.5V8h4.5M9 12h6M9 15.5h6",
+  sheet: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14",
+  slides: "M4 5h16v11H4zM12 16v4M8.5 20h7",
+  pdf: "M6 3.5h8L18.5 8v12.5H6zM14 3.5V8h4.5M9 13h6M9 16.5h4",
+  picture: "M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15 9h.01",
+  video: "M4 6h11v12H4zM15 10.5l5-3v9l-5-3",
+  chart: "M5 4v15h15M8.5 15l3.5-4.5 3 2.5 4-6",
+  other: "M6 3.5h8L18.5 8v12.5H6zM14 3.5V8h4.5",
+  number: "M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16",
+  stats: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
+  progress: "M4 7h16M4 12h10M4 17h6",
+  play: "M8 5.5v13l10.5-6.5z",
+  pause: "M8 5.5v13M16 5.5v13",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  back: "M14.5 6l-6 6 6 6",
+  close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  next: "M9.5 6l6 6-6 6",
+  open: "M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4",
+} as const;
+
+export function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {
+  return <svg className={className ? `uc-icon ${className}` : "uc-icon"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[name]} /></svg>;
+}
+export const iconOf = (content: TileContent): keyof typeof PATHS => content.type === "file" ? content.kind : content.type === "audio" ? "play" : content.type;
+
+const TOP = 2;
+const BOTTOM = 98;
+/** Where each value sits in a 100 by 100 box. Bars start at zero, a line fills the height it has. */
+export function plot(points: readonly ChartPoint[], bars?: boolean) {
+  const known = points.flatMap(({ value }) => value === null ? [] : [value]);
+  const low = Math.min(...known, ...(bars ? [0] : []));
+  const high = Math.max(...known, ...(bars ? [0] : []));
+  const y = (value: number) => high === low ? (TOP + BOTTOM) / 2 : BOTTOM - ((value - low) / (high - low)) * (BOTTOM - TOP);
+  const step = 100 / (bars ? points.length : Math.max(1, points.length - 1));
+  return { low, high, y, step, x: (index: number) => bars ? (index + 0.5) * step : points.length === 1 ? 50 : index * step };
+}
+
+/** About how wide words are, as a share of their own font size. Letters differ, so this errs on the wide side. */
+export const widthOf = (text: string) => [...text].reduce((sum, letter) => sum + (/[\s.,:;'’!|·()ijl]/.test(letter) ? 0.32 : /[\d\p{Ll}\p{Sc}+–-]/u.test(letter) ? 0.58 : /[\p{Lu}%&@]/u.test(letter) ? 0.72 : 1.05), 0);
+
+/** Which points are named, so that no two names can touch: all of them, or every second or third one up to the last. `room` is a share of the font size too. */
+export function named(points: readonly ChartPoint[], room: number): number[] {
+  const all = points.flatMap(({ label }, index) => label ? [index] : []);
+  const longest = Math.max(0, ...all.map(index => widthOf(points[index]?.label ?? "") + 0.9));
+  const count = Math.floor(room / longest);
+  if (all.length <= Math.max(1, count)) return all;
+  // Two names always have room, one at each end.
+  const step = count < 3 ? all.length - 1 : Math.ceil(all.length / count);
+  return all.filter((_, index) => (all.length - 1 - index) % step === 0);
+}
+
+/** Names under a chart, each below its own point. A name gets as much room as there is up to the next one, and ends in dots after that. */
+export function Ticks({ points, bars, room }: { points: readonly ChartPoint[]; bars?: boolean; room: number }) {
+  const { x, step } = plot(points, bars);
+  const shown = named(points, room);
+  if (!shown.length) return null;
+  // Below every bar a name stands in the middle. Otherwise the outer ones line up with the edges, so none can leave the chart.
+  const middle = bars && shown.length === points.length;
+  const gap = Math.min(...shown.slice(1).map((index, before) => x(index) - x(shown[before] ?? 0))) / 100;
+  const width = middle ? step : shown.length < 2 ? 100 : 100 * gap / (1 + gap);
+  return (
+    <div className="uc-ticks" aria-hidden>
+      {shown.map(index => <span key={index} style={{ left: `${x(index)}%`, maxWidth: `calc(${width.toFixed(2)}% - 0.25rem)`, transform: `translateX(-${middle ? 50 : x(index)}%)` }}>{points[index]?.label}</span>)}
+    </div>
+  );
+}
+
+/** The shape of the numbers, with no axis. A tile opens the real chart. */
+export function Spark({ points, bars, marked }: { points: readonly ChartPoint[]; bars?: boolean; marked?: number }) {
+  const { x, y, step, low } = plot(points, bars);
+  // Two bars don't fill a wide tile between them.
+  const thick = Math.min(step * 0.72, 16);
+  const line = points.map(({ value }, index) => value === null ? "" : `${index && points[index - 1]?.value !== null ? "L" : "M"}${x(index).toFixed(2)} ${y(value).toFixed(2)}`).join("");
+  // A point with a gap on both sides has no line, so it is drawn as a dot.
+  const alone = points.flatMap(({ value }, index) => value !== null && (points[index - 1]?.value ?? null) === null && (points[index + 1]?.value ?? null) === null ? [{ index, value }] : []);
+  return (
+    <svg className="uc-spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+      {bars && low < 0 && <path d={`M0 ${y(0)}H100`} stroke="currentColor" strokeWidth={1} opacity={0.45} vectorEffect="non-scaling-stroke" />}
+      {bars ? points.map(({ value }, index) => value !== null && (
+        <rect key={index} x={x(index) - thick / 2} width={thick} y={Math.min(y(value), y(0))} height={Math.max(0.8, Math.abs(y(value) - y(0)))} fill="currentColor" opacity={marked === undefined || marked === index ? 1 : 0.45} />
+      )) : <>
+        <path d={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {alone.map(({ index, value }) => <path key={index} d={`M${x(index)} ${y(value)}h0`} stroke="currentColor" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
+      </>}
+    </svg>
+  );
+}
+
+/** The day as a line, with a mark for each event and one for now. */
+export function DayLine({ events, day }: { events: readonly CalendarEvent[]; day: Date }) {
+  const { now, hour: named } = useTileHost();
+  const timed = eventsOn(events, day).filter(event => !isDay(event.start));
+  const onDay = (moment: Date) => dayKey(moment) === dayKey(day) ? hours(moment) : moment < day ? 0 : 24;
+  const from = Math.floor(Math.min(8, ...timed.map(event => onDay(at(event.start)))));
+  const to = Math.ceil(Math.max(18, ...timed.map(event => onDay(endOf(event)))));
+  const place = (hour: number) => `${Math.min(100, Math.max(0, ((hour - from) / (to - from)) * 100))}%`;
+  const laid = columns(timed);
+  const marks = [from, Math.round((from + to) / 2), to];
+  return (
+    <div className="uc-dayline" aria-hidden>
+      <div>{laid.map(({ event, column, of }) => {
+        const start = onDay(at(event.start));
+        return <i key={event.id} data-major={event.major || undefined} data-past={endOf(event) <= now || undefined} style={{ left: place(start), width: `max(4px, calc(${place(onDay(endOf(event)))} - ${place(start)} - 2px))`, top: `${(column / of) * 100}%`, height: `calc(${100 / of}% - ${of > 1 ? 1 : 0}px)` }} />;
+      })}</div>
+      {dayKey(now) === dayKey(day) && hours(now) >= from && hours(now) <= to && <u style={{ left: place(hours(now)) }} />}
+      {marks.map((hour, index) => <span key={hour} data-end={["start", undefined, "end"][index]} style={{ left: place(hour) }}>{named(hour)}</span>)}
+    </div>
+  );
+}
+
+const WAVE = Array.from({ length: 48 }, (_, index) => 0.22 + 0.74 * Math.abs(Math.sin(index * 0.9) * Math.cos(index * 0.37 + 1)));
+/** A drawing of sound, filled as far as it has played. It is not measured from the recording. */
+export function Wave({ played = 0 }: { played?: number }) {
+  return <span className="uc-wave" aria-hidden>{WAVE.map((height, index) => <i key={index} data-on={index / WAVE.length < played || undefined} style={{ height: `${Math.round(height * 100)}%` }} />)}</span>;
+}
+
+/** What kind of file it is, at a glance. */
+export function FileSketch({ kind }: { kind: TileFileKind }) {
+  const lines: Record<TileFileKind, ReactNode> = {
+    document: <><b /><u /><u /><u /><u /></>,
+    pdf: <><b /><u /><u /><u /></>,
+    sheet: Array.from({ length: 12 }, (_, index) => <u key={index} />),
+    slides: <><b /><u /></>,
+    picture: <><u /><u /></>,
+    video: <Icon name="play" />,
+    chart: [40, 65, 50, 85, 72].map(height => <u key={height} style={{ height: `${height}%` }} />),
+    other: <Icon name="other" />,
+  };
+  return <span className="uc-sketch" data-kind={kind} aria-hidden>{lines[kind]}</span>;
+}
+
+export const initials = (name: string) => name.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word.charAt(0).toUpperCase()).join("") || "?";
+/** One of five colors, always the same one for the same name. */
+export const shade = (name: string) => [...name].reduce((sum, letter) => (sum * 31 + (letter.codePointAt(0) ?? 0)) % 997, 7) % 5;
+export function Avatar({ name }: { name: string }) {
+  return <span className="uc-avatar" data-shade={shade(name)} aria-hidden>{initials(name)}</span>;
+}

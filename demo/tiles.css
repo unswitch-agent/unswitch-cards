@@ -1,0 +1,12 @@
+.demo-tiles { min-height: 100vh; padding: 1.5rem clamp(1rem, 4vw, 3.5rem) 4rem; background: #eef3fb; color: #10213c; font: 400 1rem / 1.5 "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.demo-tiles[data-theme="dark"] { background: #0b1220; color: #e8eefb; }
+.demo-tiles nav { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.5rem; }
+.demo-tiles nav button { min-height: 2.75rem; border: 0; padding-inline: 0.875rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+.demo-tiles nav button[aria-pressed="true"] { background: #185ccc; color: #fff; }
+.demo-tiles h1 { margin: 0; font-size: 4rem; font-weight: 200; letter-spacing: -0.05em; line-height: 1.05; }
+.demo-tiles h2 { margin: 2.5rem 0 0; font-weight: 300; }
+.demo-sizes { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 1.5rem; }
+.demo-sizes figure { --u: min(5.5rem, calc((100vw - 3.75rem) / 4)); max-width: calc(4 * var(--u) + 1.5rem); min-width: 9rem; margin: 0; }
+.demo-sizes figure > div { width: calc(var(--w) * var(--u) + (var(--w) - 1) * 0.5rem); height: calc(var(--h) * var(--u) + (var(--h) - 1) * 0.5rem); }
+.demo-sizes figcaption { min-width: 9rem; margin-top: 0.5rem; font-size: 0.8125rem; }
+.demo-sizes b { display: block; text-transform: capitalize; }
