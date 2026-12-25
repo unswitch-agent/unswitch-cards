@@ -9,6 +9,10 @@ import { TILE_SIZES, type TileType } from "../src/tiles/types.js";
 import { HARD_TILES, NAMES, STATUS } from "./hard-tiles.js";
 
 const css = readFileSync(new URL("../src/styles/tiles.css", import.meta.url), "utf8");
+/** The font the tiles ask for first, put into the page, so that every computer measures the same words. */
+const fonts = new URL("../node_modules/@fontsource-variable/inter/", import.meta.url);
+const inter = readFileSync(new URL("index.css", fonts), "utf8")
+  .replace(/url\(([^)]+)\)/g, (_all, file: string) => `url(data:font/woff2;base64,${readFileSync(new URL(file, fonts), "base64")})`);
 const at = process.argv.indexOf("--photos");
 const photos = at > 0 ? process.argv[at + 1] : undefined;
 const now = new Date(TILE_EXAMPLE_NOW);
@@ -66,13 +70,23 @@ const measure = () => {
       const { width, height } = drawing.getBoundingClientRect();
       if (width < 24 || height < 16) say(`the drawing is ${Math.round(width)} by ${Math.round(height)}`);
     }
+    // A line limit only hides the lines after it when the element is no taller than those lines.
+    for (const limited of box.querySelectorAll<HTMLElement>("*")) {
+      const style = getComputedStyle(limited), most = Number(style.webkitLineClamp) * parseFloat(style.lineHeight) + 3;
+      if (!(most > 3) || limited.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) <= most) continue;
+      const words = document.createRange();
+      words.selectNodeContents(limited);
+      if (words.getBoundingClientRect().height > most) say(`“${limited.textContent?.trim().slice(0, 28)}” goes on after its last line`);
+    }
+    // Several numbers mean nothing without what each one counts. A single one has the name of the tile.
+    for (const label of box.querySelectorAll("[data-type='stats'] .uc-big + .uc-line")) if (label.textContent?.trim() && !lines.some(line => label.contains(line.node) && line.seen > 0.93)) say(`“${label.previousElementSibling?.textContent?.slice(0, 28)}” has lost its name`);
     const body = box.querySelector(".uc-body, .uc-face");
     if (body && box.dataset.size !== "small" && !body.querySelector("svg, .uc-sketch, .uc-wave") && !lines.some(line => body.contains(line.node) && !name?.contains(line.node))) say("nothing is left of what it shows");
   }
   return { boxes: document.querySelectorAll("[data-box]").length, problems: [...new Set(problems)] };
 };
 
-const faces = (unit: number) => HARD_TILES.flatMap(({ type, sample, content }) => TILE_SIZES.flatMap(size => Object.entries(NAMES).filter(([kind]) => kind === "plain" || sample === "example").map(([kind, name]) => {
+const faces = (unit: number) => HARD_TILES.flatMap(({ type, sample, content }) => TILE_SIZES.flatMap(size => Object.entries(NAMES).filter(([kind]) => kind === "plain" || kind === "status" || sample === "example").map(([kind, name]) => {
   const [wide, high] = SPAN[size];
   return (
     <div key={`${type}-${sample}-${size}-${kind}`} className="uc-tile" data-size={size} data-tone={TILE_CATALOG[type].tone} data-box={`${type} ${sample}, ${size} at ${unit}${kind === "plain" ? "" : `, ${kind} name`}`} style={{ width: side(wide, unit), height: side(high, unit) }}>
@@ -95,10 +109,11 @@ try {
   ].map(async ({ name, body }) => {
     const page = await browser.newPage({ viewport: { width: 1_300, height: 900 }, reducedMotion: "reduce" });
     const html = renderToStaticMarkup(<TileHost now={now} locale="en">{body}</TileHost>);
-    const written = `<!doctype html><meta charset="utf-8"><style>${css} body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin: 12px; background: #dfe8f5; font-family: Inter, system-ui, sans-serif; }</style>${html}`;
+    const written = `<!doctype html><meta charset="utf-8"><style>${inter} ${css} body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin: 12px; background: #dfe8f5; font-family: "Inter Variable", system-ui, sans-serif; }</style>${html}`;
     await page.setContent(written);
     // The tool that runs this file wraps named functions in a helper the page does not have.
     await page.evaluate("globalThis.__name = value => value");
+    if (!await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px 'Inter Variable'"); })) throw new Error("The font did not load.");
     const result = await page.evaluate(measure);
     boxes += result.boxes;
     found.push(...result.problems);
