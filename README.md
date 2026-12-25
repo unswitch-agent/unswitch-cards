@@ -82,8 +82,10 @@ Squared-segment semicircular goal gauge and hatched vertical comparison columns 
 
 ## Install
 
+The package isn't on npm. Install the file attached to a [release](https://github.com/unswitch-agent/unswitch-cards/releases):
+
 ```bash
-npm install @unswitch/cards zod react react-dom
+npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.2.0/unswitch-cards-0.2.0.tgz zod react react-dom
 ```
 
 Node-only servers validating specs or compiling LLM prompts only need `@unswitch/cards/core` and `zod` (zero React or DOM imports).
@@ -218,7 +220,7 @@ To add a type: add its data to `types.ts` and `schemas.ts`, what each size shows
 
 ```bash
 npm install
-npm run check      # typecheck, build dist/, run tests, build demo
+npm run check      # typecheck, build dist/, run tests, draw every tile in Google Chrome, build demo
 npm run dev:demo   # launch interactive playground (supports ?card=<slug>&theme=light|dark, and ?tiles or ?tiles&type=tasks)
 ```
 
