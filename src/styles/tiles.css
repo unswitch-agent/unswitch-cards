@@ -95,7 +95,7 @@
    tile can reach its name. Inside it, a part that doesn't fit is left out whole: columns wrap, and the second one is out
    of sight. scripts/check-faces.tsx measures all of this in a browser, with content that is hard to draw. */
 
-/* A tile is a front and any number of backs, one on top of the other. The front stays readable to assistive technology while a back is in view. */
+/* A tile is a front and at most one back, one on top of the other. The front stays readable to assistive technology while the back is in view. */
 .uc-sides { position: relative; height: 100%; }
 .uc-sides > .uc-face { position: absolute; inset: 0; }
 .uc-sides > .uc-face:not([data-now]) { opacity: 0; pointer-events: none; }
@@ -103,9 +103,13 @@
 
 .uc-face { display: flex; height: 100%; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.35; text-align: start; }
 .uc-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.5rem; overflow: clip; overflow-clip-margin: 3px; }
-.uc-name { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: space-between; gap: 0.625rem; margin-top: auto !important; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; }
-.uc-name > span:first-child { display: -webkit-box; overflow: hidden; min-width: 0; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.uc-name span + span { max-width: 60%; flex-shrink: 0; overflow: hidden; color: var(--uc-soft); font-weight: 400; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+/* What the tile is: its icon and its name, in the same corner on every side of every tile. */
+.uc-name { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: space-between; gap: 0.625rem; margin-top: auto !important; font-size: 0.875rem; font-weight: 550; line-height: 1.25; }
+.uc-called { display: flex; min-width: 0; align-items: flex-end; gap: 0.4375rem; }
+.uc-called > i { flex-shrink: 0; }
+.uc-called > i > * { display: block; width: 1.125rem; height: 1.125rem; }
+.uc-called > span { display: -webkit-box; overflow: hidden; min-width: 0; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-called + span { max-width: 60%; flex-shrink: 0; overflow: hidden; color: var(--uc-soft); font-size: 0.8125rem; font-weight: 400; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
 /* --uc-len says how wide the words are and --uc-room how much room they have, so long words are small and short ones large. */
 .uc-big { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: clamp(var(--uc-least, 1.125rem), min(var(--uc-most, 23cqmin), (var(--uc-room, 100cqw - 1.875rem)) / var(--uc-len, 3)), 4rem); font-weight: 200; letter-spacing: -0.045em; line-height: 1.08; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-lead { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: 1.125rem; font-weight: 350; letter-spacing: -0.018em; line-height: 1.22; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
@@ -113,12 +117,19 @@
 .uc-lead[data-lines="2"] { -webkit-line-clamp: 2; }
 .uc-lead[data-lines="1"] { -webkit-line-clamp: 1; }
 .uc-headline { font-size: clamp(1.5rem, 8.5cqmin, 2.5rem); font-weight: 220; letter-spacing: -0.04em; line-height: 1.08; -webkit-line-clamp: 4; }
+.uc-tile[data-size="wide"] .uc-headline { font-size: clamp(1.25rem, 13cqmin, 1.75rem); -webkit-line-clamp: 2; }
 .uc-line { overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .uc-text { min-height: 0; flex: 0 1 auto; overflow: hidden; color: var(--uc-soft); mask-image: linear-gradient(#000 calc(100% - 1rem), transparent); overflow-wrap: anywhere; white-space: pre-line; padding-bottom: 0.5rem !important; }
 .uc-tile[data-size="large"] .uc-text { font-size: 1rem; line-height: 1.5; }
+/* A line limit instead of a fade, where the rest is on the back. */
+.uc-text[data-lines="2"] { display: -webkit-box; flex-shrink: 0; mask-image: none; padding-bottom: 0 !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-split { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.25rem; --uc-room: (100cqw - 3.125rem) / 2.25; }
 .uc-split > :is(.uc-lead, .uc-text) { align-self: start; max-height: 100%; }
 .uc-split > .uc-dayline { align-self: center; }
+/* A number needs less room than the rows it counts. */
+/* The number's column is never narrower than the longest word of what it counts, in any language. */
+.uc-split[data-lean] .uc-figure .uc-lead { overflow-wrap: break-word; }
+.uc-split[data-lean] { grid-template-columns: minmax(min-content, 1fr) minmax(0, 2.2fr); --uc-room: (100cqw - 3.125rem) / 3.2; }
 .uc-figure, .uc-next { display: flex; min-width: 0; min-height: 0; flex: 0 1 auto; flex-flow: column wrap; gap: 0.25rem; overflow: hidden; }
 :is(.uc-figure, .uc-next) > * { width: 100%; }
 /* The names below a count give way before the count does. */
@@ -132,12 +143,14 @@
 .uc-change[data-to="down"]::before { content: "▼ "; font-size: 0.6875rem; }
 
 .uc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.25rem; }
-.uc-count, .uc-date b { font-size: 1.75rem; font-weight: 250; letter-spacing: -0.04em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.uc-count { font-size: 1.75rem; font-weight: 250; letter-spacing: -0.04em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.uc-date { display: grid; width: 1.625rem; height: 1.625rem; flex-shrink: 0; place-items: center; border: 1.75px solid currentColor; border-top-width: 0.375rem; border-radius: 0.1875rem; }
+.uc-date b { font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .uc-tile[data-size="small"] .uc-face { padding: 0.5rem 0.5625rem; }
 /* A status goes under a name it has no room beside, so neither is cut short. */
-.uc-name:has(> span + span:not([data-count])) { flex-wrap: wrap; row-gap: 0; }
-.uc-name span + span:not([data-count]) { max-width: 100%; }
-.uc-tile[data-size="small"] .uc-name > span { display: -webkit-box; overflow: hidden; font-size: 0.75rem; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-name:has(> .uc-called + span:not([data-count])) { flex-wrap: wrap; row-gap: 0; }
+.uc-called + span:not([data-count]) { max-width: 100%; }
+.uc-tile[data-size="small"] .uc-called > span { display: -webkit-box; overflow: hidden; font-size: 0.75rem; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-tile[data-size="small"] .uc-big { --uc-least: 0.8125rem; --uc-most: 34cqw; --uc-room: 100cqw - 1.375rem; letter-spacing: -0.03em; }
 .uc-tile[data-size="small"] .uc-count { font-size: clamp(1.125rem, 28cqw, 1.75rem); }
 .uc-tile[data-size="small"][data-size] .uc-count[data-long] { font-size: clamp(0.9375rem, 21cqw, 1.375rem); }
@@ -147,7 +160,7 @@
 /* A row that does not fit goes to a second column that is cut off, so no row is ever half shown. */
 .uc-rows { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; overflow: clip; }
 /* Without it, a first row that is too high would still be shown, cut through. */
-:is(.uc-rows, .uc-names, .uc-lanes-mini ul)::before { width: 100%; content: ""; }
+:is(.uc-rows, .uc-names, .uc-board ul)::before { width: 100%; content: ""; }
 .uc-names { display: flex; min-height: 0; flex: 0 1 auto; flex-flow: column wrap; align-content: flex-start; overflow: hidden; color: var(--uc-soft); }
 .uc-names li { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-rows li { display: flex; width: 100%; align-items: center; gap: 0.625rem; padding-block: 0.375rem; }
@@ -170,12 +183,10 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-tile[data-size="wide"] .uc-row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.625rem; }
 .uc-tile[data-size="wide"] .uc-row-text > bdi { max-width: 60%; flex-shrink: 0; }
 .uc-tile[data-size="wide"] .uc-row-text > bdi ~ span:not(.uc-bar, .uc-hidden) { width: 0; flex: 1; }
-.uc-tile[data-size="wide"] .uc-row-text > bdi:only-child { max-width: 100%; }
+.uc-tile[data-size="wide"] .uc-row-text > bdi:not(:has(~ span:not(.uc-bar, .uc-hidden))) { max-width: 100%; }
 .uc-tile[data-size="wide"] .uc-bar { flex-basis: 100%; }
 .uc-bar { display: block; height: 3px; margin-top: 0.375rem; background: color-mix(in oklab, currentColor 18%, transparent); }
 .uc-bar span { display: block; height: 100%; background: var(--uc-mark, var(--uc-t-accent)); }
-.uc-foot-bar { flex-shrink: 0; }
-.uc-foot-bar .uc-line { margin-top: 0.375rem; }
 .uc-dot { width: 0.5rem; height: 0.5rem; flex-shrink: 0; margin-inline: 0.3125rem; border-radius: 50%; background: var(--uc-mark); opacity: 0.6; }
 .uc-dot[data-major] { opacity: 1; }
 
@@ -193,12 +204,20 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-tile:is([data-tone="accent"], [data-tone="deep"], [data-tone="hot"]) .uc-avatar { background: rgb(255 255 255 / 0.18); }
 .uc-tile[data-size="wide"] .uc-avatar { width: 1.75rem; height: 1.75rem; }
 
-/* The back of a small tile: a few words, as large as they fit. */
+/* The back of a small tile: a few words, and what the tile is below them. */
 .uc-tiny { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; justify-content: center; gap: 0.125rem; overflow: hidden; }
 .uc-tiny > * { width: 100%; }
 .uc-tiny p:not(.uc-big) { display: -webkit-box; overflow: hidden; font-size: 0.8125rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.uc-tiny p[data-lines="1"]:not(.uc-big) { -webkit-line-clamp: 2; color: var(--uc-soft); font-size: 0.75rem; }
-.uc-tile[data-size="small"] .uc-face[data-back] .uc-name { display: none; }
+.uc-tiny p[data-lines="1"]:not(.uc-big) { -webkit-line-clamp: 1; color: var(--uc-soft); font-size: 0.75rem; }
+.uc-tile[data-size="small"] .uc-tiny .uc-big { --uc-most: 28cqw; -webkit-line-clamp: 1; }
+.uc-tile[data-size="small"] .uc-face[data-back] { gap: 0.25rem; }
+.uc-tile[data-size="small"] .uc-face[data-back] .uc-called { gap: 0.25rem; }
+.uc-tile[data-size="small"] .uc-face[data-back] .uc-called > i > * { width: 0.9375rem; height: 0.9375rem; }
+.uc-tile[data-size="small"] .uc-face[data-back] .uc-called > span { -webkit-line-clamp: 1; }
+/* As many lines as there is height for, so none is cut through. */
+@container uc-tile (height < 6.2rem) { .uc-tiny p:not(.uc-big) { -webkit-line-clamp: 3; } }
+@container uc-tile (height < 5.3rem) { .uc-tiny p:not(.uc-big) { -webkit-line-clamp: 2; } }
+@container uc-tile (height < 4.4rem) { .uc-tiny p:not(.uc-big) { -webkit-line-clamp: 1; } }
 
 /* One message with room to read it. */
 .uc-letter { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.375rem; overflow: hidden; }
@@ -207,14 +226,11 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-from-line .uc-row-value { font-weight: 400; }
 .uc-tile[data-size="medium"] .uc-from-line .uc-avatar { width: 1.625rem; height: 1.625rem; font-size: 0.6875rem; }
 .uc-tile[data-size="large"] .uc-letter { gap: 0.875rem; }
-/* With rows below it, a letter takes the room it needs and its text gives way first. */
-.uc-letter:has(+ .uc-rows) { flex: 0 1 auto; min-height: 5.5rem; }
-.uc-letter + .uc-rows { min-height: 5.5rem; margin-top: 0.25rem; }
-:is(.uc-letter, .uc-spot):has(+ .uc-rows) .uc-headline { flex-shrink: 0; -webkit-line-clamp: 2; }
+.uc-spot:has(+ .uc-rows) .uc-headline { flex-shrink: 0; -webkit-line-clamp: 2; }
 .uc-tile[data-size="large"] .uc-from-line .uc-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
 
 /* A row, a file or a title can be opened by itself. The link lies over it, above the one for the whole tile. */
-:is(.uc-rows li, .uc-covers li, .uc-spot) { position: relative; }
+:is(.uc-rows li, .uc-covers li, .uc-boxes li, .uc-spot) { position: relative; }
 .uc-row-link { position: absolute; z-index: 2; inset: 0; border-radius: var(--uc-t-radius); }
 .uc-rows .uc-row-link { inset-inline: -0.375rem; }
 .uc-row-link:hover { background: color-mix(in oklab, var(--uc-on) 8%, transparent); }
@@ -231,6 +247,13 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-covers p > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-covers p > span { color: var(--uc-soft); font-size: 0.75rem; }
 
+.uc-boxes { display: grid; min-height: 0; flex: 1; grid-template: repeat(var(--uc-lines), minmax(0, 1fr)) / repeat(var(--uc-columns), minmax(0, 1fr)); gap: 0.5rem; }
+.uc-boxes li { display: flex; min-width: 0; min-height: 0; flex-direction: column; justify-content: space-between; gap: 0.25rem; overflow: hidden; border-radius: 0.125rem; padding: 0.5rem 0.625rem; background: color-mix(in oklab, var(--uc-on) 8%, transparent); }
+.uc-boxes p { flex-shrink: 0; margin-top: auto; line-height: 1.25; }
+.uc-boxes p > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-boxes p > bdi { font-size: 0.9375rem; font-weight: 450; }
+.uc-boxes p > span { color: var(--uc-soft); font-size: 0.75rem; }
+
 /* Rows of icons that fit are whole. The others have no height. */
 .uc-icons { display: grid; min-height: 0; flex: 1; grid-template: repeat(auto-fill, 2rem) / repeat(auto-fill, 2rem); grid-auto-rows: 0; gap: 0.5rem; overflow: hidden; }
 .uc-icons li { overflow: hidden; }
@@ -244,12 +267,12 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-quiet .uc-text { mask-image: none; padding: 0 !important; font-size: 0.875rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex-shrink: 0; }
 
 /* A week at a glance: a column for each day, with its events or its tasks. */
-.uc-week { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(7, minmax(0, 1fr)); gap: min(0.25rem, 1.2cqw); }
+.uc-week { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(var(--uc-days, 7), minmax(0, 1fr)); gap: min(0.25rem, 1.2cqw); }
 .uc-week > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 0.125rem; }
 .uc-week > div > :is(span, b) { overflow: hidden; line-height: 1.1; white-space: nowrap; text-align: center; }
 .uc-week > div > span { color: var(--uc-soft); font-size: 0.6875rem; }
 .uc-week > div > b { padding-block: 0.125rem; border-radius: 0.125rem; font-size: 0.875rem; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-:is(.uc-tile[data-size="medium"], .uc-split) .uc-week > div > b { font-size: 0.75rem; }
+.uc-tile[data-size="medium"] .uc-week > div > b { font-size: 0.75rem; }
 .uc-week > [data-today] > b { background: var(--uc-mark); color: var(--uc-fill); font-weight: 650; }
 .uc-week > :not([data-busy], [data-today]) > b { opacity: 0.72; }
 .uc-week > div > div { position: relative; min-height: 0; flex: 1; margin-top: 0.125rem; border-radius: 2px; background: color-mix(in oklab, var(--uc-on) 6%, transparent); }
@@ -261,6 +284,7 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-week[data-kind="tasks"] > div > div { display: flex; flex-direction: column-reverse; gap: 2px; overflow: hidden; padding: 2px; }
 .uc-week[data-kind="tasks"] i { position: static; height: min(0.625rem, 22%); flex-shrink: 0; }
 .uc-week small { position: absolute; top: 0; right: 0; left: 0; font-size: 0.6875rem; font-variant-numeric: tabular-nums; line-height: 1.3; text-align: center; }
+.uc-tile[data-size="large"] .uc-week[data-kind="tasks"] i { height: min(2.25rem, 16%); }
 .uc-tile[data-size="large"] .uc-week > div > span { font-size: 0.75rem; }
 .uc-tile[data-size="large"] .uc-week > div > b { font-size: 1.125rem; }
 
@@ -270,9 +294,12 @@ li[data-late] .uc-row-value, li[data-late] .uc-row-text > span:last-child { colo
 .uc-next { gap: 0.375rem; }
 .uc-next .uc-lead { -webkit-line-clamp: 2; }
 .uc-at small { margin-left: 0.125em; font-size: 0.4em; font-weight: 400; letter-spacing: 0; }
-.uc-dayline { position: relative; height: 3.25rem; flex-shrink: 0; margin-block: 0.375rem 0.25rem; }
+.uc-dayline { --uc-bars: 1.5rem; position: relative; height: calc(var(--uc-bars) + 1.75rem); flex-shrink: 0; margin-block: 0.375rem 0.25rem; }
 .uc-dayline::before { position: absolute; inset: auto 0 1.25rem; height: 1px; background: var(--uc-hair); content: ""; }
-.uc-dayline div { position: absolute; inset: 0.1875rem 0 auto; height: 1.5rem; }
+.uc-dayline div { position: absolute; inset: 0.1875rem 0 auto; height: var(--uc-bars); }
+/* The brief has nothing else to draw, so its day is larger. */
+@container uc-tile (height >= 20rem) { [data-type="today"] .uc-dayline { --uc-bars: 2.75rem; margin-top: 1rem; } }
+.uc-headline:has(~ .uc-dayline) { -webkit-line-clamp: 3; }
 .uc-dayline i { position: absolute; border-radius: 2px; background: var(--uc-mark); opacity: 0.55; }
 .uc-dayline i[data-major] { opacity: 1; }
 .uc-dayline i[data-past] { opacity: 0.25; }
@@ -282,16 +309,17 @@ li[data-late] .uc-row-value, li[data-late] .uc-row-text > span:last-child { colo
 .uc-dayline span[data-end="start"] { transform: none; }
 .uc-dayline span[data-end="end"] { transform: translateX(-100%); }
 
-.uc-lanes-mini { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.uc-lanes-mini > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border-top: 3px solid var(--uc-hair); padding-top: 0.4375rem; }
-.uc-lanes-mini > [data-status="doing"] { border-color: var(--uc-mark); }
-.uc-lanes-mini ul { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; overflow: hidden; }
-.uc-lanes-mini p { display: flex; flex-shrink: 0; justify-content: space-between; gap: 0.25rem; margin-bottom: 0.375rem !important; font-size: 0.8125rem; font-weight: 550; }
-.uc-lanes-mini p span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uc-lanes-mini p span + span { color: var(--uc-soft); font-weight: 400; }
+/* The board on a large tile: a column for each state, a box for each task. */
+.uc-board { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.25rem; }
+.uc-board > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border-top: 3px solid var(--uc-hair); padding-top: 0.4375rem; }
+.uc-board > [data-status="doing"] { border-color: var(--uc-mark); }
+.uc-board ul { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; overflow: hidden; }
+.uc-board p { display: flex; flex-shrink: 0; gap: 0.375rem; margin-bottom: 0.375rem !important; font-size: 0.8125rem; font-weight: 550; }
+.uc-board p span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-board p span + span { color: var(--uc-soft); font-weight: 400; }
 /* The space below is a border, because text past the second line would show through padding. */
-.uc-lanes-mini li { display: -webkit-box; width: 100%; overflow: hidden; margin-top: 0.3125rem; padding: 0.25rem 0.4375rem 0; border-bottom: 0.25rem solid transparent; background: color-mix(in oklab, var(--uc-on) 9%, transparent); font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.uc-lanes-mini [data-status="done"] li { background: none; color: var(--uc-soft); text-decoration: line-through; }
+.uc-board li { display: -webkit-box; width: 100%; overflow: hidden; margin-top: 0.3125rem; padding: 0.25rem 0.4375rem 0; border-bottom: 0.25rem solid transparent; background: color-mix(in oklab, var(--uc-on) 9%, transparent); font-size: 0.8125rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.uc-board [data-status="done"] li { background: none; color: var(--uc-soft); text-decoration: line-through; }
 
 .uc-plot { display: flex; min-width: 0; min-height: 1.75rem; flex: 1 1 0; flex-direction: column; color: var(--uc-mark); }
 .uc-spark { display: block; width: 100%; min-height: 0; flex: 1; overflow: visible; }
@@ -352,25 +380,27 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
 
 /* A phone's tiles are low: names and labels keep to one line, so what the tile is about keeps its place. */
 @container uc-tile (height < 11rem) {
-  .uc-face[data-size]:not([data-type="note"], [data-type="today"]) > .uc-name > span:first-child, .uc-body > .uc-figure .uc-line { -webkit-line-clamp: 1; }
+  .uc-face[data-size]:not([data-type="note"]) .uc-called > span, .uc-body > .uc-figure .uc-line { -webkit-line-clamp: 1; }
   .uc-split .uc-figure .uc-line { -webkit-line-clamp: 2; }
   .uc-lead, .uc-lead[data-lines="5"] { -webkit-line-clamp: 3; }
-  /* There is room for the week or for the number, and the week says more. */
-  .uc-body > .uc-figure:has(+ .uc-week) { display: none; }
   .uc-tile[data-size="medium"] .uc-sound { flex-direction: row; gap: 0.625rem; }
   .uc-tile[data-size="medium"] .uc-play { width: 2.5rem; height: 2.5rem; }
   .uc-tile[data-size="medium"] .uc-time { font-size: min(1.125rem, (100cqw - 5.5rem) / 4.4); }
 }
 @container uc-tile (height < 9.5rem) {
-  .uc-face:has(.uc-name > span + span:not([data-count])) :is(.uc-lead, .uc-lead[data-lines="5"]) { -webkit-line-clamp: 2; }
+  .uc-figure > .uc-big + .uc-lead { font-size: 1rem; }
+  .uc-tile:not([data-size="small"]) .uc-name { font-size: 0.8125rem; }
+  .uc-tile:not([data-size="small"]) .uc-called { gap: 0.3125rem; }
+  .uc-tile:not([data-size="small"]) .uc-called > i > * { width: 1rem; height: 1rem; }
+  .uc-face:has(.uc-called + span:not([data-count])) :is(.uc-lead, .uc-lead[data-lines="5"]) { -webkit-line-clamp: 2; }
   .uc-tile[data-size="medium"] .uc-face[data-type="stats"] .uc-plot { display: none; }
   /* The drawing gives way, so the name of the file stays whole. */
-  .uc-tile[data-size="medium"] .uc-face:has(.uc-name > span + span:not([data-count])) .uc-sketch { display: none; }
+  .uc-tile[data-size="medium"] .uc-face:has(.uc-called + span:not([data-count])) .uc-sketch { display: none; }
 }
 /* A wide one has room beside the name, and none to spare below it. */
 @container uc-tile (height < 9.5rem) and (width > 16rem) {
-  .uc-name:has(> span + span:not([data-count])) { flex-wrap: nowrap; }
-  .uc-name span + span:not([data-count]) { max-width: 50%; }
+  .uc-name:has(> .uc-called + span:not([data-count])) { flex-wrap: nowrap; }
+  .uc-called + span:not([data-count]) { max-width: 42%; }
 }
 @container uc-tile (width < 12rem) {
   .uc-name > [data-count] { display: none; }
@@ -382,10 +412,10 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
   .uc-tile .uc-stats { row-gap: 0.375rem; }
   .uc-tile[data-size] .uc-stats .uc-big { --uc-least: 0.875rem; --uc-most: 1.25rem; -webkit-line-clamp: 1; }
 }
-/* Too small for a readable name. The icon stays, and the link keeps its full name for assistive technology. */
+/* Too small for a readable name. The icon stays on both sides, and the link keeps its full name for assistive technology. */
 @container uc-tile (width < 5.5rem) and (height < 5.5rem) {
-  .uc-face .uc-name { display: none; }
-  .uc-count, .uc-date b { font-size: 1.375rem; }
+  .uc-face:not([data-back]) .uc-name, .uc-called > i + span { display: none; }
+  .uc-count { font-size: 1.375rem; }
 }
 
 /* ---------- Full page views ---------- */

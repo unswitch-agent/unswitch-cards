@@ -85,7 +85,7 @@ Squared-segment semicircular goal gauge and hatched vertical comparison columns 
 The package isn't on npm. Install the file attached to a [release](https://github.com/unswitch-agent/unswitch-cards/releases):
 
 ```bash
-npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.3.0/unswitch-cards-0.3.0.tgz zod react react-dom
+npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.4.0/unswitch-cards-0.4.0.tgz zod react react-dom
 ```
 
 Node-only servers validating specs or compiling LLM prompts only need `@unswitch/cards/core` and `zod` (zero React or DOM imports).
@@ -175,18 +175,18 @@ Tiles are the other half of the package: typed data that is drawn at four sizes 
 
 | Type | Small | Medium | Wide | Large | Full page |
 |---|---|---|---|---|---|
-| `list` | Icon, how many | Two or three rows | Three rows with details | Six rows with details | Every row, with ticks |
-| `tasks` | Icon, how many are open | The next two or three | A small board | The next five and how much is done | List, board or days |
-| `inbox` | Icon, how many are unread | How many need an answer | The three newest | The one that matters most, five more | Filters, list and reader |
+| `list` | Icon, how many are left to tick | Two or three rows | Three rows with details | Six rows with details | Every row, with ticks |
+| `tasks` | Icon, how many are due | How many are due, and the first of them | The same, beside the week in boxes | The same, above a board | List, board or days |
+| `inbox` | Icon, how many need you | How many need you, and who wrote | The same, beside three rows | The same, above five messages | Filters, list and reader |
 | `calendar` | The date | What is next | What is next and a line of the day | The same and what follows | Week, month or day |
-| `today` | Icon, open tasks | The headline | The headline and first lines | Headline, text, next and due | Everything |
+| `today` | Icon | The headline | The headline and two lines | The same, and a line of the day | Everything |
 | `note` | Icon | Title and first lines | Title beside the text | Title and passage | All of it |
 | `file` | Icon of its kind | A sketch and the name | Sketch beside the name | A large sketch | Drawn by the host |
 | `audio` | Play | Play and length | Play, wave and length | The same and first words | Player and transcript |
 | `chart` | The line | Latest value and line | Value beside the line | Value above the line | Readout and table |
 | `number` | The value | Value and change | Value beside its trend | Value above its trend | Value and trend |
-| `stats` | The first value | The first value, two in short | Up to six values | Up to six, with trends | Every value and trend |
-| `progress` | The average | Two bars | Two bars with details | Five bars | Every bar |
+| `stats` | The first value | The first value and its change | Three values, with trends | Up to six, with trends | Every value and trend |
+| `progress` | Icon, how far when there is one | Two bars | Two bars with details | Five bars | Every bar |
 
 The table is a summary of [`TILE_CATALOG`](src/tiles/registry.ts), which also says when to use each type, its fields and an example.
 
@@ -211,9 +211,11 @@ const content = validateTile(fromTheAssistant); // throws with the field that is
 - **Good to read.** `tileAdvice(content)` says what would read badly, such as three figures in the place of one, or bars with different units. Hand it back to an assistant before you save. What is saved is drawn in any case.
 - **Up to date.** Each type says how often it can be brought up to date (`repeats`) and what a new one starts with (`refresh`). `validateRefresh(type, input)` checks what a person chose. The host does the work.
 - **Tasks have days.** With `onDue`, a task can be dragged to a day, moved there with Alt and an arrow key, or given one in a picker. With `onAdd`, each day takes a new task, and answers whether it was saved. `TileDayField` is the same picker for a form of the host.
-- **Two sides.** A tile has a front and any number of backs with more to show: `back` in the catalog says what. `useSideCount` tells how many there are. Something to decide belongs on the front.
+- **One answer.** The front says one thing, in the same corner on every tile. A number counts what is left to do and never how much there is, and it is the same number at every size. A wide or large tile adds a picture of it, such as a week, a board or a chart, before it adds more words.
+- **Always known.** A tile's icon and name stay in the same place on both sides. `TileFace` has the icon of its type, or takes the host's own as `icon`. A small tile has its icon above its name, and one that is too small for its name keeps the icon.
+- **Two sides.** A tile has a front and at most one back with more about the same thing: `back` in the catalog says what. `TileFaces` is the type for both, so a second back doesn't compile. Something to decide belongs on the front.
 - **Motion.** `useLiveTiles(ref, { lean, turn })` makes tiles lean toward the pointer, and turns one over now and then, which turns back after a while. It leaves alone what someone points at or has focus in. `useFlip(ref, layout)` slides anything marked `data-flip` to its new place. Both do nothing when a person asks for less motion.
-- **Your own tiles.** `TileSides` takes sides that a host draws itself, from the same parts: `TileFigure`, `TileRows`, `TileSpot`, `TileCovers`, `TileIcons`, `TileNames` and `TileQuiet` for when there is nothing yet. They fit any size, and leave out whole what has no room. Rows with an `href` open what they name.
+- **Your own tiles.** `TileSides` takes sides that a host draws itself, from the same parts: `TileCounted` for a number and the first of what it counts, `TileFigure`, `TileRows`, `TileSpot`, `TileBoxes`, `TileCovers`, `TileIcons`, `TileNames` and `TileQuiet` for when there is nothing yet. They fit any size, and leave out whole what has no room. Rows with an `href` open what they name.
 
 To add a type: add its data to `types.ts` and `schemas.ts`, what each size shows to `registry.ts`, and its drawing to `src/react/tiles/`. The tests fail until every size is described and drawn.
 

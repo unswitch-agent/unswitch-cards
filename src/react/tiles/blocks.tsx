@@ -1,5 +1,5 @@
 import { createContext, type CSSProperties, type ReactNode, useContext } from "react";
-import type { TaskItem, TileFileKind } from "../../tiles/types.js";
+import type { TaskItem, TileFileKind, TileSize } from "../../tiles/types.js";
 import { FileSketch, Icon, widthOf } from "./marks.js";
 
 /** True on the back of a tile. It isn't read aloud, so the keyboard can't reach what is on it either. */
@@ -84,6 +84,16 @@ export function Covers({ covers, columns = covers.length }: { covers: readonly T
   );
 }
 
+export interface TileBox { id: string; /** A mark in its corner. It is never read aloud. */ lead?: ReactNode; title: string; line?: string; href?: string }
+/** Things side by side, each in a box of its own, such as projects. For a wide or a large tile. */
+export function Boxes({ boxes, columns = boxes.length, lines = 1 }: { boxes: readonly TileBox[]; columns?: number; /** The fewest rows there is room for, so that one box never fills a large tile. */ lines?: number }) {
+  return (
+    <ul className="uc-boxes" style={{ "--uc-columns": Math.max(1, columns), "--uc-lines": Math.max(lines, Math.ceil(boxes.length / Math.max(1, columns))) } as CSSProperties}>
+      {boxes.map(({ id, lead, title, line, href }) => <li key={id}>{lead}<p><bdi>{title}</bdi>{line && <span>{line}</span>}</p><Open href={href} name={title} /></li>)}
+    </ul>
+  );
+}
+
 /** Small pictures in rows, such as the apps that are connected. What doesn't fit is left out. */
 export function Icons({ icons }: { icons: readonly { id: string; icon: ReactNode }[] }) {
   return <ul className="uc-icons" aria-hidden>{icons.map(({ id, icon }) => <li key={id}>{icon}</li>)}</ul>;
@@ -92,6 +102,30 @@ export function Icons({ icons }: { icons: readonly { id: string; icon: ReactNode
 /** One thing with room to read it: a large title, and what there is to say about it. */
 export function Spot({ title, line, text, large, href }: { title: string; line?: string; text?: string; large?: boolean; href?: string }) {
   return <div className="uc-spot"><p className={large ? "uc-lead uc-headline" : "uc-lead"}><bdi>{title}</bdi></p>{line && <p className="uc-line">{line}</p>}{text && <p className="uc-text">{text}</p>}<Open href={href} name={title} /></div>;
+}
+
+/** What a tile is, on the line at its foot: its icon, its name, and what there is to say beside it. */
+export function Name({ icon, name, note, counts }: { icon?: ReactNode; name: ReactNode; note?: string; counts?: boolean }) {
+  return <p className="uc-name"><span className="uc-called">{icon && <i aria-hidden>{icon}</i>}<span>{name}</span></span>{note && <span data-count={counts || undefined}>{note}</span>}</p>;
+}
+
+export interface CountedProps {
+  size: Exclude<TileSize, "small">;
+  /** How many need the person. Zero leaves the label alone, so it says that there is nothing to do. */
+  count: number;
+  label: string;
+  /** The first of them by name, for a medium tile. */
+  names?: readonly string[];
+  /** The same ones as rows, for a tile with more room. */
+  rows?: readonly TileRow[];
+  /** A drawing of them in place of the names or the rows, such as a week. */
+  picture?: ReactNode;
+}
+/** What every tile with a number looks like, so the number and what it counts are always in the same place: what to do first, then the first of it. */
+export function Counted({ size, count, label, names = [], rows = [], picture }: CountedProps) {
+  const lead = <p className="uc-lead">{label}</p>, figure = count ? <Figure text={String(count)}>{lead}</Figure> : <div className="uc-figure">{lead}</div>;
+  const rest = picture ?? (size === "medium" ? <Names names={names} /> : <Rows rows={rows} />);
+  return size === "wide" ? <div className="uc-split" data-lean="">{figure}{rest}</div> : <>{figure}{rest}</>;
 }
 
 /** A few names under a count. One that has no room for its whole line is left out. */

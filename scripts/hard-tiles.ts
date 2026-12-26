@@ -89,3 +89,6 @@ export const HARD_TILES: readonly HardTile[] = TILE_TYPES.flatMap(type => [
   { type, sample: "example", content: TILE_CATALOG[type].example },
   ...Object.entries(HARD[type] ?? {}).map(([sample, fields]) => ({ type, sample, content: validateTile({ type, ...fields }) })),
 ]);
+
+/** What the numbers count, in words as long as the languages of the apps have for it. */
+export const LONG_WORDS = { toReply: "Para responder", unread: "Непрочетени", due: "За поправяне", open: "Незавършени", nothingDue: "Нищо за изпълнение днес", allRead: "Всичко е прочетено" };

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, type ReactNode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { TileDayField, TileFace, TileHost, TileSides, TileView, useLiveTiles } from "../src/react/tiles/index.js";
+import { TileDayField, type TileFaces, TileFace, TileHost, TileSides, TileView, useLiveTiles } from "../src/react/tiles/index.js";
 import { at, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES } from "../src/tiles/index.js";
 
 let dom: JSDOM;
@@ -37,23 +37,63 @@ describe("tile faces", () => {
       assert.equal(all(".uc-face").length, all(".uc-face[data-back][aria-hidden=true]").length + 1, "a back is never read aloud");
       // A recording keeps its button where it is, and a short note or a file with room for its line has nothing more to say.
       if (!["audio", "note", "file"].includes(type)) assert.ok(all(".uc-face").length > 1 || size === "large", `${type} ${size} has a back`);
+      assert.ok(all(".uc-face").length <= 2, `${type} ${size} has one back at most`);
     }
+  });
+
+  it("shows what it is on both sides, at every size", () => {
+    for (const type of TILE_TYPES) for (const size of TILE_SIZES) {
+      render(<TileFace content={example[type].example} size={size} name="My tile" />);
+      for (const face of all(".uc-face")) {
+        assert.equal(face.querySelector(".uc-called > span")?.textContent, "My tile", `${type} ${size}`);
+        assert.equal(face.querySelectorAll(".uc-called > i svg").length, size === "small" && !face.dataset.back ? 0 : 1, `${type} ${size}: a small front has its icon above the name`);
+      }
+    }
+    render(<TileFace content={example.today.example} size="wide" name="Brief" icon={<b>own</b>} />);
+    assert.deepEqual(all(".uc-called > i").map(node => node.textContent), ["own", "own"], "a host can bring its own");
+  });
+
+  it("counts the same thing at every size, and only what is left to do", () => {
+    // A tile of its own each time. One that got new mail would turn to it.
+    let drawn = 0;
+    const number = (content: Parameters<typeof TileFace>[0]["content"]) => TILE_SIZES.map(size => { render(<TileFace key={drawn++} content={content} size={size} name="x" />); return all("[data-now] :is(.uc-count, .uc-big)")[0]?.textContent; });
+    const task = (id: string, status: "todo" | "doing" | "done", due?: string) => ({ id, title: id, status, ...(due ? { due } : {}) });
+    const mail = (id: string, more: object = {}) => ({ id, from: id, subject: "Hi", ...more });
+    assert.deepEqual(number(example.tasks.example), ["1", "1", "1", "1"]);
+    assert.deepEqual(number({ type: "tasks", items: [task("a", "todo", "2026-12-20"), task("b", "doing", "2026-12-23"), task("c", "todo", "2026-12-30"), task("d", "done", "2026-12-23")] }), ["2", "2", "2", "2"], "what is late counts too");
+    assert.deepEqual(number({ type: "tasks", items: [task("a", "todo"), task("b", "todo"), task("c", "done")] }), ["2", "2", "2", "2"], "without days it is what is open");
+    assert.deepEqual(number({ type: "tasks", items: [task("a", "todo", "2026-12-30")] }), [undefined, undefined, undefined, undefined]);
+    assert.match(front(), /Nothing due today/);
+    assert.deepEqual(number(example.inbox.example), ["2", "2", "2", "2"], "needs a reply");
+    assert.deepEqual(number({ type: "inbox", messages: [mail("a", { unread: true }), mail("b", { unread: true }), mail("c")] }), ["2", "2", "2", "2"], "or not read yet");
+    assert.deepEqual(number({ type: "inbox", messages: [mail("a")] }), [undefined, undefined, undefined, undefined]);
+    for (const type of ["list", "calendar", "progress"] as const) {
+      render(<TileFace content={example[type].example} size="small" name="x" />);
+      assert.equal(all(".uc-count").length, 0, `${type}: how much there is of it is nothing to do`);
+    }
+    render(<TileFace content={{ type: "progress", items: [{ id: "a", title: "Venues", progress: 0.4 }] }} size="small" name="x" />);
+    assert.equal(all(".uc-count")[0]?.textContent, "40%", "one goal has one figure");
+    render(<TileFace content={{ type: "list", items: [{ id: "a", title: "Milk", done: false }, { id: "b", title: "Rice", done: true }] }} size="small" name="x" />);
+    assert.equal(all(".uc-count")[0]?.textContent, "1");
   });
 
   it("keeps the rows the catalog promises", () => {
     const rows = (type: "list" | "tasks" | "inbox" | "progress", size: "medium" | "wide" | "large") => { render(<TileFace content={example[type].example} size={size} name="x" />); return all("[data-now] .uc-rows li").length; };
     assert.deepEqual([rows("list", "medium"), rows("list", "wide"), rows("list", "large")], [3, 3, 4]);
     assert.match(front(), /^(?!.*in all)/);
-    assert.deepEqual([rows("tasks", "medium"), rows("tasks", "large")], [3, 5]);
-    assert.deepEqual([rows("inbox", "wide"), rows("inbox", "large")], [3, 3]);
-    assert.match(front(), /^MOMaya Okafor.*Runway number before the review.*Inês Duarte/, "the one that matters most is open, with the others below it");
+    assert.deepEqual([rows("inbox", "wide"), rows("inbox", "large")], [2, 4]);
+    assert.match(front(), /^2To reply.*Maya Okafor.*Inês Duarte.*Northstar.*Devon Reyes/, "those that wait come first");
+    assert.match(all(".uc-face[data-back]")[0]?.textContent ?? "", /Maya Okafor.*Runway number before the review.*Can you confirm/, "the first of them is open on the back");
     rows("list", "medium");
     assert.match(front(), /4 in all/);
   });
 
   it("shows several measures, each with its own unit", () => {
     render(<TileFace content={example.stats.example} size="medium" name="Sleep" />);
-    assert.match(text(), /82Sleep score.*Pulse54 bpm.*Deep sleep48 min.*4 in all/);
+    assert.match(front(), /^82Sleep score\+6Sleep4 in all$/);
+    assert.match(all(".uc-face[data-back]")[0]?.textContent ?? "", /^Pulse54 bpm.*Deep sleep48 min/);
+    render(<TileFace content={example.stats.example} size="wide" name="Sleep" />);
+    assert.deepEqual([all(".uc-stats li").length, all("[data-back] .uc-rows li").length], [3, 1]);
     render(<TileFace content={example.stats.example} size="large" name="Sleep" />);
     assert.deepEqual([all(".uc-stats li").length, all(".uc-stats .uc-spark").length], [4, 4]);
     assert.deepEqual(all("[data-now] .uc-change").map(node => [node.textContent, node.dataset.to, node.dataset.good]), [["+6", "up", "true"], ["+2 bpm", "up", "false"]], "the arrow follows the number, the color says if it is welcome");
@@ -79,9 +119,26 @@ describe("tile faces", () => {
     assert.equal(all(".uc-body .uc-name").length, 0, "the name is outside what can be cut off");
   });
 
-  it("shows tasks as a small board when it is wide", () => {
+  it("draws the work beside its number where there is room", () => {
+    const boxes = () => all("[data-now] .uc-week > div").map(node => node.querySelectorAll("i").length);
     render(<TileFace content={example.tasks.example} size="wide" name="Tasks" />);
-    assert.deepEqual(all(".uc-lanes-mini p").map(node => node.textContent), ["To do 4", "Doing 1", "Done 1"]);
+    assert.deepEqual(boxes(), [1, 2, 0, 0, 0, 1, 0], "a column for each day, a box for each task");
+    assert.match(all(".uc-face[data-back]")[0]?.textContent ?? "", /^Send Maya the runway number/);
+    render(<TileFace content={{ type: "tasks", items: [{ id: "a", title: "Call", status: "todo" }, { id: "b", title: "Pay", status: "done" }] }} size="wide" name="Tasks" />);
+    assert.deepEqual(all("[data-now] .uc-week > div").map(node => node.textContent), ["To do1", "Doing0", "Done1"]);
+    render(<TileFace content={example.tasks.example} size="large" name="Tasks" />);
+    assert.deepEqual(all("[data-now] .uc-board p").map(node => node.textContent), ["To do 4", "Doing 1", "Done 1"]);
+    render(<TileFace content={example.today.example} size="large" name="Brief" />);
+    assert.equal(all("[data-now] .uc-dayline i").length, 4);
+  });
+
+  it("keeps a brief to its headline and two lines, with the rest on the back", () => {
+    const brief = (more: object) => { render(<TileFace content={{ type: "today", headline: "Two answers", ...more }} size="wide" name="Brief" />); return all(".uc-face").map(node => node.querySelector(".uc-body")?.textContent); };
+    const long = "Maya is waiting. ".repeat(12).trim();
+    assert.deepEqual(brief({ text: "Maya is waiting." }), ["Two answersMaya is waiting."]);
+    assert.deepEqual(brief({ text: long }), [`Two answers${long}`, long]);
+    assert.equal(all("[data-now] .uc-text[data-lines='2']").length, 1);
+    assert.deepEqual(brief({ text: "Short.", tasks: [{ id: "a", title: "Call", status: "todo" }] }), ["Two answersShort.", "Call"]);
   });
 
   it("says when the next event starts, and what a clear calendar means", () => {
@@ -95,20 +152,22 @@ describe("tile faces", () => {
     const heard = () => all(".uc-rows .uc-hidden").map(node => node.textContent);
     render(<TileFace content={{ type: "progress", items: [{ id: "a", title: "Venues", progress: 0.4 }, { id: "b", title: "Slides" }] }} size="medium" name="Goals" />);
     assert.deepEqual(heard(), [", 40%"]);
-    render(<TileFace content={{ type: "tasks", items: [{ id: "a", title: "Call", status: "todo" }, { id: "b", title: "Book", status: "doing" }, { id: "c", title: "Pay", status: "done" }] }} size="medium" name="Tasks" />);
-    assert.deepEqual(heard().toSorted(), [", Doing", ", Done"]);
+    render(<TileFace content={{ type: "tasks", items: [{ id: "a", title: "Call", status: "todo" }, { id: "b", title: "Book", status: "doing" }, { id: "c", title: "Pay", status: "done" }] }} size="wide" name="Tasks" />);
+    assert.deepEqual(heard(), [", Doing"]);
   });
 
   it("says that nothing is left, and that there is nothing to show", () => {
     render(<TileFace content={{ type: "inbox", messages: [{ id: "a", from: "Maya", subject: "Hi" }] }} size="medium" name="Inbox" />);
     assert.match(front(), /All caught up/);
+    render(<TileFace content={{ type: "tasks", items: [{ id: "a", title: "Pay", status: "done" }] }} size="wide" name="Tasks" />);
+    assert.match(front(), /All done/);
     render(<TileFace content={{ type: "tasks", items: [] }} size="wide" name="Tasks" />);
     assert.match(front(), /Nothing here/);
   });
 
   describe("turning over", () => {
-    const sides = [{ id: "a", body: "Front" }, { id: "b", body: "First back" }, { id: "c", body: "Second back" }];
-    function Wall({ sides, news }: { sides: { id: string; body: string }[]; news?: { id: string; side: string } }) {
+    const rest = { id: "a", body: "Front" }, sides: TileFaces = [rest, { id: "b", body: "Back" }];
+    function Wall({ sides, news }: { sides: TileFaces; news?: { id: string; side: string } }) {
       const wall = useRef<HTMLDivElement>(null);
       useLiveTiles(wall);
       return <div ref={wall}><div className="uc-tile"><TileSides size="medium" type="note" sides={sides} news={news} /></div></div>;
@@ -118,15 +177,15 @@ describe("tile faces", () => {
       Object.defineProperty(dom.window.document, "hidden", { configurable: true, value: false });
     };
 
-    it("shows one back after another, with the front in between", context => {
+    it("shows its back for a while, and always the same one", context => {
       motion(false);
       context.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
       render(<Wall sides={sides} />);
       const seen = [front()];
       for (let second = 0; second < 60; second++) { act(() => context.mock.timers.tick(1_000)); if (front() !== seen.at(-1)) seen.push(front()); }
-      assert.deepEqual(seen.slice(0, 5), ["Front", "First back", "Front", "Second back", "Front"]);
+      assert.deepEqual(seen.slice(0, 5), ["Front", "Back", "Front", "Back", "Front"]);
       assert.equal(all("[aria-hidden]:not([data-back])").length, 0, "the front is read aloud whatever is in view");
-      render(<Wall sides={sides.slice(0, 1)} />);
+      render(<Wall sides={[rest]} />);
       assert.equal(front(), "Front", "a side that is gone leaves the front");
     });
 
@@ -136,14 +195,14 @@ describe("tile faces", () => {
       function Many() {
         const wall = useRef<HTMLDivElement>(null);
         useLiveTiles(wall);
-        return <div ref={wall}>{Array.from({ length: 15 }, (_, index) => <div key={index} className="uc-tile"><TileSides size="medium" type="note" sides={sides.slice(0, 2)} /></div>)}</div>;
+        return <div ref={wall}>{Array.from({ length: 15 }, (_, index) => <div key={index} className="uc-tile"><TileSides size="medium" type="note" sides={sides} /></div>)}</div>;
       }
       render(<Many />);
       const turned = new Set<number>();
       let most = 0;
       for (let second = 0; second < 75; second++) {
         act(() => context.mock.timers.tick(1_000));
-        const backs = all(".uc-tile").flatMap((tile, index) => tile.querySelector("[data-now]")?.textContent === "First back" ? [index] : []);
+        const backs = all(".uc-tile").flatMap((tile, index) => tile.querySelector("[data-now]")?.textContent === "Back" ? [index] : []);
         most = Math.max(most, backs.length);
         for (const index of backs) turned.add(index);
       }
@@ -155,13 +214,13 @@ describe("tile faces", () => {
       context.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
       render(<Wall sides={sides} news={{ id: "1", side: "b" }} />);
       assert.equal(front(), "Front", "what was there at the start is not new");
-      render(<Wall sides={sides} news={{ id: "2", side: "c" }} />);
+      render(<Wall sides={sides} news={{ id: "2", side: "b" }} />);
       act(() => context.mock.timers.tick(400));
-      assert.equal(front(), "Second back");
+      assert.equal(front(), "Back");
       motion(true);
-      render(<Wall key="calm" sides={sides} news={{ id: "2", side: "c" }} />);
+      render(<Wall key="calm" sides={sides} news={{ id: "2", side: "b" }} />);
       act(() => context.mock.timers.tick(120_000));
-      render(<Wall key="calm" sides={sides} news={{ id: "3", side: "c" }} />);
+      render(<Wall key="calm" sides={sides} news={{ id: "3", side: "b" }} />);
       act(() => context.mock.timers.tick(1_000));
       assert.equal(front(), "Front");
     });
