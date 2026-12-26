@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TileFace, TileHost, TileView, useSideCount } from "../src/react/tiles/index.js";
 import { TILE_CATALOG, TILE_EXAMPLE_NOW } from "../src/tiles/registry.js";
 import { TILE_SIZES, type TileContent, type TileSize, type TileType } from "../src/tiles/types.js";
-import { HARD_TILES, NAMES, STATUS } from "./hard-tiles.js";
+import { HARD_TILES, LONG_WORDS, NAMES, STATUS } from "./hard-tiles.js";
 
 const css = readFileSync(new URL("../src/styles/tiles.css", import.meta.url), "utf8");
 /** The font the tiles ask for first, put into the page, so that every computer measures the same words. */
@@ -69,7 +69,7 @@ const measure = () => {
     if (lines.some(line => line.right > edge.right + 1 || line.left < edge.left - 1)) say("words outside the edge");
     const name = box.querySelector(".uc-name");
     if (name && getComputedStyle(name).display !== "none" && !lines.some(line => name.contains(line.node))) say("the name is not visible");
-    const called = name?.querySelector("span"), status = name?.querySelector("span + span:not([data-count])");
+    const called = name?.querySelector(".uc-called > span"), status = name?.querySelector(".uc-called + span:not([data-count])");
     if (called && status && called.scrollHeight > called.clientHeight + 2 && status.getBoundingClientRect().top < called.getBoundingClientRect().bottom - 2) say("the status leaves no room for the name");
     for (const drawing of box.querySelectorAll(".uc-spark")) {
       // Left out on purpose, where there is only room for the figure.
@@ -87,6 +87,7 @@ const measure = () => {
     }
     // Several numbers mean nothing without what each one counts. A single one has the name of the tile.
     for (const label of box.querySelectorAll("[data-type='stats'] .uc-big + .uc-line")) if (label.textContent?.trim() && !lines.some(line => label.contains(line.node) && line.seen > 0.93)) say(`“${label.previousElementSibling?.textContent?.slice(0, 28)}” has lost its name`);
+    for (const label of box.querySelectorAll(".uc-body .uc-figure > .uc-lead")) if (label.textContent?.trim() && !lines.some(line => label.contains(line.node) && line.seen > 0.93)) say(`“${label.textContent.slice(0, 28)}” beside the number is not visible`);
     const body = box.querySelector(".uc-body, .uc-face");
     if (body && box.dataset.size !== "small" && !body.querySelector("svg, .uc-sketch, .uc-wave") && !lines.some(line => body.contains(line.node) && !name?.contains(line.node))) say("nothing is left of what it shows");
   }
@@ -105,6 +106,15 @@ const faces = (unit: number) => TILES.flatMap(({ type, sample, content }) => TIL
     </div>
   )}</Sides>;
 })));
+/** The tiles with a number once more, with what it counts in the longest words that a language has for it. */
+const counts = (unit: number) => TILES.filter(({ type }) => type === "tasks" || type === "inbox").flatMap(({ type, sample, content }) => (["medium", "wide", "large"] as const).map(size => {
+  const [wide, high] = SPAN[size];
+  return (
+    <div key={`${type}-${sample}-${size}`} className="uc-tile" data-size={size} data-tone={TILE_CATALOG[type].tone} data-box={`${type} ${sample}, ${size} at ${unit}, long words`} style={{ width: side(wide, unit), height: side(high, unit) }}>
+      <TileHost now={now} locale="bg" strings={LONG_WORDS}><TileFace content={content} size={size} name={type} only={0} /></TileHost>
+    </div>
+  );
+}));
 const LAYOUTS: Partial<Record<TileType, readonly string[]>> = { tasks: ["list", "board", "days"], calendar: ["week", "month", "day"] };
 const pages = (width: number) => TILES.flatMap(({ type, sample, content }) => (LAYOUTS[type] ?? [undefined]).map(view => (
   <div key={`${type}-${sample}-${view}`} data-page="" data-box={`${type} ${sample}, ${view ?? "page"} at ${width}`} style={{ width }}><TileView content={content} view={view} /></div>
@@ -115,7 +125,7 @@ let boxes = 0;
 const found: string[] = [];
 try {
   await Promise.all([
-    ...UNITS.map(unit => ({ name: `faces-${unit}`, body: faces(unit) })),
+    ...UNITS.map(unit => ({ name: `faces-${unit}`, body: [...faces(unit), ...counts(unit)] })),
     ...[288, 358, 1_100].map(width => ({ name: `pages-${width}`, body: pages(width) })),
   ].map(async ({ name, body }) => {
     const page = await browser.newPage({ viewport: { width: 1_300, height: 900 }, reducedMotion: "reduce" });

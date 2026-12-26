@@ -142,8 +142,10 @@ export interface TileSpec<T extends TileType = TileType> {
 
 export interface TileStrings {
   addTask: string;
-  /** Said of a mailbox with nothing left to do. */
+  /** Said of a mailbox or a list of tasks with nothing left to do. */
   allRead: string;
+  /** Every task is done. */
+  allDone: string;
   allDay: string;
   average: string;
   board: string;
@@ -184,6 +186,8 @@ export interface TileStrings {
   noDay: string;
   /** Over the tasks that have none. */
   noDate: string;
+  /** In place of how many tasks are due, when there are none. */
+  nothingDue: string;
   nothingPlanned: string;
   numbers: string;
   /** Under how many tasks are still open. */
@@ -213,6 +217,7 @@ export interface TileStrings {
 export const DEFAULT_TILE_STRINGS: TileStrings = {
   addTask: "Add a task",
   allRead: "All caught up",
+  allDone: "All done",
   allDay: "All day",
   average: "Average",
   board: "Board",
@@ -243,6 +248,7 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   nextWeek: "Next week",
   noDay: "No day",
   noDate: "No day yet",
+  nothingDue: "Nothing due today",
   nothingPlanned: "Nothing planned",
   numbers: "The numbers",
   open: "Open",

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { addDays, columns, dayKey, endOf, eventsOn, hours, isDay, at } from "../../tiles/time.js";
-import type { CalendarEvent, ChartPoint, TaskItem, TileContent, TileFileKind } from "../../tiles/types.js";
+import { type CalendarEvent, type ChartPoint, TASK_STATUSES, type TaskItem, type TileContent, type TileFileKind } from "../../tiles/types.js";
 import { useTileHost } from "./host.js";
 
 const PATHS = {
@@ -34,6 +34,8 @@ const PATHS = {
 export function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {
   return <svg className={className ? `uc-icon ${className}` : "uc-icon"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[name]} /></svg>;
 }
+/** The day of the month on a page of a calendar. It stands where other tiles have their icon, so it never looks like a count. */
+export const DateIcon = ({ day }: { day: Date }) => <span className="uc-date"><b>{day.getDate()}</b></span>;
 export const iconOf = (content: TileContent): keyof typeof PATHS => content.type === "file" ? content.kind : content.type === "audio" ? "play" : content.type;
 
 const TOP = 2;
@@ -157,9 +159,23 @@ export function EventWeek({ events, short }: { events: readonly CalendarEvent[];
   }} />;
 }
 
+/** As many blocks as a column has room for. The number above them counts all. */
+const MOST = 5;
+/** Tasks without days, one block for each under its state. */
+export function TaskStates({ items }: { items: readonly TaskItem[] }) {
+  const { strings } = useTileHost();
+  return (
+    <div className="uc-week" data-kind="tasks" style={{ "--uc-days": TASK_STATUSES.length } as CSSProperties} aria-hidden>
+      {TASK_STATUSES.map(status => {
+        const own = items.filter(item => item.status === status);
+        return <div key={status} data-busy={own.length > 0 || undefined}><span>{strings[status]}</span><b>{own.length}</b><div>{own.slice(0, MOST).map(item => <i key={item.id} data-doing={status === "doing" || undefined} data-past={status === "done" || undefined} />)}</div></div>;
+      })}
+    </div>
+  );
+}
+
 /** A week of tasks, one block for each. */
 export function TaskWeek({ items, short }: { items: readonly TaskItem[]; short?: boolean }) {
-  const MOST = 5;
   return <Week short={short} kind="tasks" mark={day => {
     const due = items.filter(item => item.status !== "done" && item.due?.slice(0, 10) === dayKey(day));
     return { busy: due.length > 0, drawn: <>{due.length > 0 && <small>{due.length}</small>}{due.slice(0, MOST).map(item => <i key={item.id} data-doing={item.status === "doing" || undefined} />)}</> };
