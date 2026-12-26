@@ -1,6 +1,6 @@
 {
   "name": "@unswitch/cards",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Calm, accessible, schema-validated React UI cards and runtime chrome for AI agents.",
   "license": "MIT",
   "author": "Mat Velloso",

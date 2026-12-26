@@ -4,7 +4,7 @@
    host replaces (see unswitch.css). Text on every fill meets WCAG AA.
    ========================================================================== */
 
-:where(.uc-tile, .uc-view, .uc-wall-box) {
+:where(.uc-tile, .uc-view, .uc-wall-box, .uc-day-field) {
   --uc-t-paper: #ffffff;
   --uc-t-ground: #e3ebf7;
   --uc-t-ink: #10213c;
@@ -17,10 +17,11 @@
   --uc-t-fill-deep: #10213c;
   --uc-t-fill-hot: #c2381f;
   --uc-t-fill-tint: #c8d8f3;
+  --uc-t-shade: var(--uc-t-fill-deep);
   --uc-t-radius: 0.25rem;
   --uc-t-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 }
-:where([data-theme="dark"], .dark, [data-uc-theme="dark"]) :where(.uc-tile, .uc-view, .uc-wall-box) {
+:where([data-theme="dark"], .dark, [data-uc-theme="dark"]) :where(.uc-tile, .uc-view, .uc-wall-box, .uc-day-field) {
   --uc-t-paper: #151f35;
   --uc-t-ground: #111a2e;
   --uc-t-ink: #e8eefb;
@@ -30,11 +31,12 @@
   --uc-t-hot: #ff9a83;
   --uc-t-good: #58d0a4;
   --uc-t-fill-deep: #1d2b49;
+  --uc-t-shade: #000;
   --uc-t-fill-tint: #1c3a72;
 }
 :where(.uc-tile, .uc-view) :is(ul, p, h3, figure) { margin: 0; padding: 0; list-style: none; }
 /* Kept weak, so a host's own buttons inside a view keep their look. */
-:where(.uc-tile, .uc-view) button { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+:where(.uc-tile, .uc-view, .uc-day-field) button { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 :is(.uc-tile, .uc-view) *, :is(.uc-tile, .uc-view)::after { box-sizing: border-box; }
 .uc-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .uc-icon { display: block; width: 1.5rem; height: 1.5rem; flex-shrink: 0; }
@@ -64,18 +66,23 @@
   border: 1px solid transparent;
   border-radius: var(--uc-t-radius);
   overflow: hidden;
-  background: var(--uc-fill);
+  /* Lit from above, so the lower corner is a little darker. */
+  background: linear-gradient(160deg, transparent 30%, color-mix(in oklab, var(--uc-dusk, var(--uc-t-fill-accent)) var(--uc-dim, 9%), transparent)) var(--uc-fill);
   color: var(--uc-on);
 }
 .uc-tile[data-tone="accent"] { --uc-fill: var(--uc-t-fill-accent); --uc-on: #fff; --uc-mark: #fff; }
 .uc-tile[data-tone="deep"] { --uc-fill: var(--uc-t-fill-deep); --uc-on: #fff; --uc-mark: #fff; }
 .uc-tile[data-tone="hot"] { --uc-fill: var(--uc-t-fill-hot); --uc-on: #fff; --uc-mark: #fff; }
 .uc-tile[data-tone="tint"] { --uc-fill: var(--uc-t-fill-tint); }
+.uc-tile:is([data-tone="accent"], [data-tone="deep"], [data-tone="hot"]) { --uc-dusk: #000; --uc-dim: 20%; }
+.uc-tile[data-tone="hot"] { --uc-soft: color-mix(in oklab, var(--uc-on) 92%, var(--uc-fill)); }
 :is(.uc-tile[data-size], .uc-cover) { container: uc-tile / size; }
 .uc-cover { aspect-ratio: 3 / 2; }
 
 /* Leans toward the pointer, with a light that follows it. The script only sets the variables. */
-.uc-tile-live { transform: perspective(56rem) rotateX(var(--uc-rx, 0deg)) rotateY(var(--uc-ry, 0deg)) scale(var(--uc-press, 1)); transition: transform 0.28s var(--uc-t-ease); }
+.uc-tile-live { box-shadow: 0 1.375rem 1.75rem -1.25rem color-mix(in oklab, var(--uc-t-shade) 34%, transparent), 0 0.125rem 0.25rem -0.125rem color-mix(in oklab, var(--uc-t-shade) 14%, transparent); transform: perspective(56rem) rotateX(var(--uc-rx, 0deg)) rotateY(var(--uc-ry, 0deg)) scale(var(--uc-press, 1)); transition: transform 0.28s var(--uc-t-ease), box-shadow 0.45s var(--uc-t-ease); }
+/* A tile under the pointer comes closer, and its shadow grows. */
+@media (hover: hover) { .uc-tile-live:hover { z-index: 2; box-shadow: 0 2.25rem 3.5rem -1.25rem color-mix(in oklab, var(--uc-t-shade) 58%, transparent), 0 0.5rem 1rem -0.5rem color-mix(in oklab, var(--uc-t-shade) 28%, transparent); } }
 .uc-tile-live::after { position: absolute; z-index: 3; inset: 0; background: radial-gradient(26rem circle at var(--uc-mx, 50%) var(--uc-my, 50%), rgb(255 255 255 / 0.17), transparent 60%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); content: ""; opacity: var(--uc-sheen, 0); pointer-events: none; transition: opacity 0.3s; }
 .uc-tile-live:active { --uc-press: 0.98; }
 
@@ -88,6 +95,12 @@
    tile can reach its name. Inside it, a part that doesn't fit is left out whole: columns wrap, and the second one is out
    of sight. scripts/check-faces.tsx measures all of this in a browser, with content that is hard to draw. */
 
+/* A tile is a front and any number of backs, one on top of the other. The front stays readable to assistive technology while a back is in view. */
+.uc-sides { position: relative; height: 100%; }
+.uc-sides > .uc-face { position: absolute; inset: 0; }
+.uc-sides > .uc-face:not([data-now]) { opacity: 0; pointer-events: none; }
+.uc-sides > .uc-face:not([data-now]) button { visibility: hidden; }
+
 .uc-face { display: flex; height: 100%; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0.875rem; font-size: 0.875rem; line-height: 1.35; text-align: start; }
 .uc-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.5rem; overflow: clip; overflow-clip-margin: 3px; }
 .uc-name { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: space-between; gap: 0.625rem; margin-top: auto !important; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; }
@@ -98,6 +111,7 @@
 .uc-lead { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-size: 1.125rem; font-weight: 350; letter-spacing: -0.018em; line-height: 1.22; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .uc-lead[data-lines="5"] { -webkit-line-clamp: 5; }
 .uc-lead[data-lines="2"] { -webkit-line-clamp: 2; }
+.uc-lead[data-lines="1"] { -webkit-line-clamp: 1; }
 .uc-headline { font-size: clamp(1.5rem, 8.5cqmin, 2.5rem); font-weight: 220; letter-spacing: -0.04em; line-height: 1.08; -webkit-line-clamp: 4; }
 .uc-line { overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .uc-text { min-height: 0; flex: 0 1 auto; overflow: hidden; color: var(--uc-soft); mask-image: linear-gradient(#000 calc(100% - 1rem), transparent); overflow-wrap: anywhere; white-space: pre-line; padding-bottom: 0.5rem !important; }
@@ -107,6 +121,8 @@
 .uc-split > .uc-dayline { align-self: center; }
 .uc-figure, .uc-next { display: flex; min-width: 0; min-height: 0; flex: 0 1 auto; flex-flow: column wrap; gap: 0.25rem; overflow: hidden; }
 :is(.uc-figure, .uc-next) > * { width: 100%; }
+/* The names below a count give way before the count does. */
+.uc-figure:has(+ :is(.uc-text, .uc-icons, .uc-names)), .uc-spot > :not(.uc-text) { flex-shrink: 0; }
 .uc-figure .uc-line { display: -webkit-box; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .uc-split .uc-figure .uc-line { -webkit-line-clamp: 3; }
 .uc-change { overflow: hidden; color: var(--uc-soft, var(--uc-t-ink-2)); font-size: 0.8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -129,11 +145,18 @@
 .uc-tile[data-size="medium"] .uc-top .uc-count { font-size: 2.75rem; }
 
 /* A row that does not fit goes to a second column that is cut off, so no row is ever half shown. */
-.uc-rows { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; overflow: hidden; }
+.uc-rows { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; overflow: clip; }
 /* Without it, a first row that is too high would still be shown, cut through. */
-:is(.uc-rows, .uc-lanes-mini ul)::before { width: 100%; content: ""; }
+:is(.uc-rows, .uc-names, .uc-lanes-mini ul)::before { width: 100%; content: ""; }
+.uc-names { display: flex; min-height: 0; flex: 0 1 auto; flex-flow: column wrap; align-content: flex-start; overflow: hidden; color: var(--uc-soft); }
+.uc-names li { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-rows li { display: flex; width: 100%; align-items: center; gap: 0.625rem; padding-block: 0.375rem; }
 .uc-rows li + li { box-shadow: 0 -1px var(--uc-hair); }
+/* The largest size gives rows more air, as far as its height allows. */
+.uc-tile[data-size="large"] .uc-rows li { padding-block: clamp(0.375rem, 2cqh, 0.6875rem); }
+/* A few rows that have a large tile to themselves are larger, so it is still filled and read from afar. */
+.uc-tile[data-size="large"] .uc-body > .uc-rows:only-child:not(:has(> li:nth-child(5))) li { padding-block: clamp(0.5rem, 4cqh, 1.125rem); }
+.uc-tile[data-size="large"] .uc-body > .uc-rows:only-child:not(:has(> li:nth-child(5))) .uc-row-text > bdi { font-size: 1.25rem; font-weight: 350; letter-spacing: -0.01em; }
 .uc-row-text { min-width: 0; flex: 1; }
 .uc-row-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-row-text > bdi { font-size: 0.9375rem; }
@@ -162,7 +185,7 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-check[data-status="done"] .uc-icon { opacity: 1; }
 .uc-check[data-status="doing"] { background: linear-gradient(90deg, var(--uc-mark, var(--uc-t-accent)) 50%, transparent 0); box-shadow: inset 0 0 0 1.5px var(--uc-mark, var(--uc-t-accent)); }
 
-.uc-avatar { display: grid; width: 2rem; height: 2rem; flex-shrink: 0; place-items: center; border-radius: var(--uc-t-radius); background: #185ccc; color: #fff; font-size: 0.75rem; font-weight: 600; }
+.uc-avatar { display: grid; width: 2rem; height: 2rem; flex-shrink: 0; place-items: center; border-radius: var(--uc-t-radius); background: var(--uc-t-fill-accent); color: #fff; font-size: 0.75rem; font-weight: 600; }
 .uc-avatar[data-shade="1"] { background: #0b6b66; }
 .uc-avatar[data-shade="2"] { background: #8a3f8f; }
 .uc-avatar[data-shade="3"] { background: #a14a12; }
@@ -170,12 +193,79 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-tile:is([data-tone="accent"], [data-tone="deep"], [data-tone="hot"]) .uc-avatar { background: rgb(255 255 255 / 0.18); }
 .uc-tile[data-size="wide"] .uc-avatar { width: 1.75rem; height: 1.75rem; }
 
-/* Live faces: one rises out as the next one rises in. */
-.uc-peek { position: relative; min-height: 0; flex: 1; overflow: hidden; }
-.uc-peek > div { position: absolute; display: flex; inset: 0; flex-direction: column; gap: 0.375rem; transform: translateY(104%); visibility: hidden; }
-.uc-peek > [data-now] { transform: none; visibility: visible; }
-.uc-peek > [data-gone] { transform: translateY(-104%); }
-.uc-peek .uc-line { white-space: normal; }
+/* The back of a small tile: a few words, as large as they fit. */
+.uc-tiny { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; justify-content: center; gap: 0.125rem; overflow: hidden; }
+.uc-tiny > * { width: 100%; }
+.uc-tiny p:not(.uc-big) { display: -webkit-box; overflow: hidden; font-size: 0.8125rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.uc-tiny p[data-lines="1"]:not(.uc-big) { -webkit-line-clamp: 2; color: var(--uc-soft); font-size: 0.75rem; }
+.uc-tile[data-size="small"] .uc-face[data-back] .uc-name { display: none; }
+
+/* One message with room to read it. */
+.uc-letter { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 0.375rem; overflow: hidden; }
+.uc-from-line { display: flex; flex-shrink: 0; align-items: center; gap: 0.625rem; font-size: 0.9375rem; font-weight: 550; }
+.uc-from-line > span:nth-child(2) { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-from-line .uc-row-value { font-weight: 400; }
+.uc-tile[data-size="medium"] .uc-from-line .uc-avatar { width: 1.625rem; height: 1.625rem; font-size: 0.6875rem; }
+.uc-tile[data-size="large"] .uc-letter { gap: 0.875rem; }
+/* With rows below it, a letter takes the room it needs and its text gives way first. */
+.uc-letter:has(+ .uc-rows) { flex: 0 1 auto; min-height: 5.5rem; }
+.uc-letter + .uc-rows { min-height: 5.5rem; margin-top: 0.25rem; }
+:is(.uc-letter, .uc-spot):has(+ .uc-rows) .uc-headline { flex-shrink: 0; -webkit-line-clamp: 2; }
+.uc-tile[data-size="large"] .uc-from-line .uc-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+
+/* A row, a file or a title can be opened by itself. The link lies over it, above the one for the whole tile. */
+:is(.uc-rows li, .uc-covers li, .uc-spot) { position: relative; }
+.uc-row-link { position: absolute; z-index: 2; inset: 0; border-radius: var(--uc-t-radius); }
+.uc-rows .uc-row-link { inset-inline: -0.375rem; }
+.uc-row-link:hover { background: color-mix(in oklab, var(--uc-on) 8%, transparent); }
+.uc-row-link:focus-visible { outline: 2px solid var(--uc-on); outline-offset: -2px; }
+.uc-spot { display: flex; min-height: 0; flex: 0 1 auto; flex-direction: column; gap: 0.375rem; overflow: hidden; }
+.uc-spot:has(+ .uc-rows) { min-height: 4.5rem; }
+.uc-spot + .uc-rows { min-height: 5.5rem; }
+.uc-rows .uc-icon-lead { display: grid; width: 1.75rem; height: 1.75rem; flex-shrink: 0; place-items: center; }
+
+.uc-covers { display: grid; min-height: 0; flex: 1; grid-template: repeat(var(--uc-lines), minmax(0, 1fr)) / repeat(var(--uc-columns), minmax(0, 1fr)); gap: 0.625rem; }
+.uc-covers li { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 0.375rem; overflow: hidden; }
+.uc-covers .uc-sketch { height: auto; min-height: 0; padding: 0.5rem 0.625rem; }
+.uc-covers p { flex-shrink: 0; font-size: 0.8125rem; line-height: 1.25; }
+.uc-covers p > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-covers p > span { color: var(--uc-soft); font-size: 0.75rem; }
+
+/* Rows of icons that fit are whole. The others have no height. */
+.uc-icons { display: grid; min-height: 0; flex: 1; grid-template: repeat(auto-fill, 2rem) / repeat(auto-fill, 2rem); grid-auto-rows: 0; gap: 0.5rem; overflow: hidden; }
+.uc-icons li { overflow: hidden; }
+
+/* Nothing to list is still worth a look: a large, faint drawing and a few words. */
+.uc-quiet { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.uc-quiet > span { position: absolute; top: 0; right: 0; opacity: 0.2; }
+.uc-quiet > span svg { display: block; overflow: visible; width: clamp(3rem, 42cqmin, 9rem); height: clamp(3rem, 42cqmin, 9rem); stroke-width: 1; }
+.uc-quiet > div { position: relative; display: flex; min-height: 0; flex-flow: column wrap; gap: 0.125rem; overflow: hidden; }
+.uc-quiet > div > * { width: 100%; }
+.uc-quiet .uc-text { mask-image: none; padding: 0 !important; font-size: 0.875rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex-shrink: 0; }
+
+/* A week at a glance: a column for each day, with its events or its tasks. */
+.uc-week { display: grid; min-height: 0; flex: 1; grid-template: minmax(0, 1fr) / repeat(7, minmax(0, 1fr)); gap: min(0.25rem, 1.2cqw); }
+.uc-week > div { display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: 0.125rem; }
+.uc-week > div > :is(span, b) { overflow: hidden; line-height: 1.1; white-space: nowrap; text-align: center; }
+.uc-week > div > span { color: var(--uc-soft); font-size: 0.6875rem; }
+.uc-week > div > b { padding-block: 0.125rem; border-radius: 0.125rem; font-size: 0.875rem; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+:is(.uc-tile[data-size="medium"], .uc-split) .uc-week > div > b { font-size: 0.75rem; }
+.uc-week > [data-today] > b { background: var(--uc-mark); color: var(--uc-fill); font-weight: 650; }
+.uc-week > :not([data-busy], [data-today]) > b { opacity: 0.72; }
+.uc-week > div > div { position: relative; min-height: 0; flex: 1; margin-top: 0.125rem; border-radius: 2px; background: color-mix(in oklab, var(--uc-on) 6%, transparent); }
+.uc-week > [data-weekend] > div { background: color-mix(in oklab, var(--uc-on) 3%, transparent); }
+.uc-week i { position: absolute; border-radius: 1px; background: var(--uc-mark); opacity: 0.6; }
+.uc-week i[data-major], .uc-week i[data-doing] { opacity: 1; }
+.uc-week i[data-past] { opacity: 0.25; }
+.uc-week em { position: absolute; inset: 0; border-radius: inherit; background: var(--uc-mark); opacity: 0.18; }
+.uc-week[data-kind="tasks"] > div > div { display: flex; flex-direction: column-reverse; gap: 2px; overflow: hidden; padding: 2px; }
+.uc-week[data-kind="tasks"] i { position: static; height: min(0.625rem, 22%); flex-shrink: 0; }
+.uc-week small { position: absolute; top: 0; right: 0; left: 0; font-size: 0.6875rem; font-variant-numeric: tabular-nums; line-height: 1.3; text-align: center; }
+.uc-tile[data-size="large"] .uc-week > div > span { font-size: 0.75rem; }
+.uc-tile[data-size="large"] .uc-week > div > b { font-size: 1.125rem; }
+
+li[data-late] .uc-row-value, li[data-late] .uc-row-text > span:last-child { color: var(--uc-on); font-weight: 600; }
+.uc-tile[data-tone="paper"] li[data-late] :is(.uc-row-value, .uc-row-text > span:last-child) { color: var(--uc-t-hot); }
 
 .uc-next { gap: 0.375rem; }
 .uc-next .uc-lead { -webkit-line-clamp: 2; }
@@ -245,11 +335,14 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
 .uc-sketch[data-kind="sheet"] { grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
 .uc-sketch[data-kind="sheet"] u { width: auto; height: 0.75rem; }
 .uc-sketch[data-kind="sheet"] u:nth-child(-n + 3) { background: var(--uc-mark); opacity: 0.85; }
-.uc-sketch[data-kind="slides"] { background: #185ccc; color: #fff; }
+.uc-sketch[data-kind="slides"] { background: var(--uc-t-fill-accent); color: #fff; }
 .uc-sketch[data-kind="slides"] b { width: 70%; height: 1.125rem; opacity: 0.95; }
 .uc-sketch[data-kind="slides"] u { width: 45%; opacity: 0.6; }
 .uc-sketch[data-kind="pdf"] { background: #45556f; color: #fff; }
 .uc-sketch[data-kind="pdf"] u { opacity: 0.45; }
+/* On a tile in the accent color, a slide turns its colors around and a PDF gets the dark one, so both stay visible. */
+[data-tone="accent"] .uc-sketch[data-kind="slides"] { background: #fff; color: var(--uc-t-fill-accent); }
+[data-tone="accent"] .uc-sketch[data-kind="pdf"] { background: var(--uc-t-fill-deep); }
 .uc-sketch[data-kind="picture"] { position: relative; padding: 0; background: linear-gradient(#8cc3f5, #d9ecff); }
 .uc-sketch[data-kind="picture"] u { position: absolute; bottom: -35%; left: 8%; width: 45%; height: auto; aspect-ratio: 1; background: #3f8468; opacity: 1; rotate: 45deg; }
 .uc-sketch[data-kind="picture"] u + u { left: 45%; background: #2c6a86; }
@@ -262,12 +355,15 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
   .uc-face[data-size]:not([data-type="note"], [data-type="today"]) > .uc-name > span:first-child, .uc-body > .uc-figure .uc-line { -webkit-line-clamp: 1; }
   .uc-split .uc-figure .uc-line { -webkit-line-clamp: 2; }
   .uc-lead, .uc-lead[data-lines="5"] { -webkit-line-clamp: 3; }
+  /* There is room for the week or for the number, and the week says more. */
+  .uc-body > .uc-figure:has(+ .uc-week) { display: none; }
   .uc-tile[data-size="medium"] .uc-sound { flex-direction: row; gap: 0.625rem; }
   .uc-tile[data-size="medium"] .uc-play { width: 2.5rem; height: 2.5rem; }
   .uc-tile[data-size="medium"] .uc-time { font-size: min(1.125rem, (100cqw - 5.5rem) / 4.4); }
 }
 @container uc-tile (height < 9.5rem) {
   .uc-face:has(.uc-name > span + span:not([data-count])) :is(.uc-lead, .uc-lead[data-lines="5"]) { -webkit-line-clamp: 2; }
+  .uc-tile[data-size="medium"] .uc-face[data-type="stats"] .uc-plot { display: none; }
   /* The drawing gives way, so the name of the file stays whole. */
   .uc-tile[data-size="medium"] .uc-face:has(.uc-name > span + span:not([data-count])) .uc-sketch { display: none; }
 }
@@ -319,11 +415,8 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
 .uc-listing li { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--uc-t-line); padding-block: 0.75rem; }
 .uc-task-text { min-width: 0; flex: 1; font-size: 1.0625rem; letter-spacing: -0.01em; line-height: 1.35; overflow-wrap: anywhere; }
 button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--uc-t-radius); }
-.uc-task[data-picked] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
-.uc-task .uc-step { width: 2.25rem; margin-block: -0.375rem; flex-shrink: 0; color: var(--uc-t-ink-2); }
-.uc-task .uc-step .uc-icon { width: 1.125rem; height: 1.125rem; }
 .uc-task-text small { display: block; margin-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; letter-spacing: 0; }
-.uc-task-text small[data-late] { color: var(--uc-t-hot); font-weight: 550; }
+.uc-task[data-picked] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
 .uc-listing .uc-row-value { font-size: 1rem; }
 :is(.uc-task, .uc-listing li) > [role="checkbox"], .uc-task-box { display: grid !important; width: 2.75rem; height: 2.75rem; flex-shrink: 0; place-items: center; margin: -0.375rem 0 -0.375rem -0.75rem; }
 .uc-view .uc-check { width: 1.375rem; height: 1.375rem; color: var(--uc-t-ink-2); }
@@ -333,24 +426,110 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-lanes { display: grid; gap: 1.75rem; }
 .uc-lane h3 { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.625rem; }
 .uc-lane h3 span { color: var(--uc-t-ink-2); font-size: 0.9375rem; letter-spacing: 0; }
-.uc-task { display: flex; align-items: center; gap: 0.375rem; border-radius: var(--uc-t-radius); padding: 0.5rem 0.75rem; }
-.uc-task select { min-height: 2.75rem; max-width: 8rem; flex-shrink: 0; margin-block: -0.375rem; border: 0; border-radius: var(--uc-t-radius); padding-inline: 0.375rem; background: transparent; color: var(--uc-t-ink-2); font: inherit; font-size: 0.8125rem; }
-.uc-task select:hover { background: color-mix(in oklab, var(--uc-t-ink) 7%, transparent); color: var(--uc-t-ink); }
+/* The words have the whole width of a card. Its day and what can be done with it are in a line of their own. */
+.uc-task { display: grid; grid-template: auto auto / 2rem minmax(0, 1fr); align-items: center; border-radius: var(--uc-t-radius); padding: 0.5rem 0.75rem; }
+.uc-task > .uc-task-text { grid-column: 2; }
+.uc-task > :first-child { width: 2.75rem; margin: -0.375rem 0 -0.375rem -0.75rem; }
+.uc-task-foot { display: flex; min-width: 0; grid-column: 2; align-items: center; justify-content: space-between; gap: 0.25rem; }
+.uc-task-more { display: flex; flex-shrink: 0; margin-inline-start: auto; }
+.uc-task .uc-step { width: 2rem; height: 2rem; color: var(--uc-t-ink-2); }
+.uc-task .uc-step .uc-icon { width: 1.0625rem; height: 1.0625rem; }
+.uc-task select { width: 2rem; height: 2rem; overflow: hidden; border: 0; border-radius: var(--uc-t-radius); padding: 0; appearance: none; background: linear-gradient(45deg, transparent 49%, currentColor 51%) calc(50% - 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat, linear-gradient(-45deg, transparent 49%, currentColor 51%) calc(50% + 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat; color: var(--uc-t-ink-2); font: inherit; text-indent: 100%; white-space: nowrap; }
+.uc-task select:hover { background-color: color-mix(in oklab, var(--uc-t-ink) 7%, transparent); color: var(--uc-t-ink); }
 .uc-task option { background: var(--uc-t-paper); color: var(--uc-t-ink); }
-.uc-lanes[data-view="list"], .uc-columns .uc-task { max-width: 56rem; }
+/* With a mouse, what can be done with a task waits for the pointer. A finger opens the task instead. */
+@media (hover: hover) { .uc-task-more { opacity: 0; transition: opacity 0.18s; } .uc-task:is(:hover, :focus-within) .uc-task-more { opacity: 1; } }
+@media (hover: none) { .uc-view .uc-task .uc-details { display: none !important; } }
+
+/* The day of a task. Overdue and today stand out, and a task without a day only shows where to give it one. */
+.uc-due { position: relative; display: inline-flex !important; min-width: 0; height: 1.625rem; align-items: center; gap: 0.3125rem; border-radius: var(--uc-t-radius); padding-inline: 0.4375rem !important; background: color-mix(in oklab, var(--uc-t-ink) 7%, transparent) !important; color: var(--uc-t-ink-2) !important; font-size: 0.8125rem !important; white-space: nowrap; }
+.uc-due .uc-icon { width: 0.9375rem; height: 0.9375rem; }
+.uc-due span { overflow: hidden; text-overflow: ellipsis; }
+/* As easy to hit as any other button. */
+button.uc-due::after { position: absolute; inset: -0.5625rem -0.25rem; content: ""; }
+button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, transparent) !important; color: var(--uc-t-ink) !important; }
+.uc-due[data-tone="today"] { background: var(--uc-t-fill-accent) !important; color: #fff !important; }
+.uc-due[data-tone="late"] { background: color-mix(in oklab, var(--uc-t-hot) 11%, var(--uc-t-paper)) !important; color: var(--uc-t-hot) !important; font-weight: 550 !important; }
+.uc-due[data-none] { margin-inline-start: -0.4375rem; background: none !important; }
+:is(.uc-due[data-none], .uc-due[data-quiet]) span { display: none; }
+.uc-due[data-quiet] { background: none !important; color: var(--uc-t-ink-2) !important; }
+/* In a lane that names the day, the line below the words is only there for the pointer and the keyboard. */
+.uc-task[data-dayless] { position: relative; }
+.uc-task[data-dayless] .uc-task-foot { position: absolute; right: 0.25rem; bottom: 0.25rem; gap: 0; border-radius: var(--uc-t-radius); background: var(--uc-t-paper); box-shadow: -0.75rem 0 0.75rem var(--uc-t-paper); opacity: 0; }
+.uc-task[data-dayless]:is(:hover, :focus-within) .uc-task-foot { opacity: 1; }
+@media (hover: none) { .uc-task[data-dayless] .uc-task-foot { display: none; } }
+@media (hover: hover) { .uc-task:not([data-dayless]):hover .uc-due[data-none] span, .uc-due[data-none]:focus-visible span { display: inline; } }
+
+/* One list: everything about a task is on one line. */
+.uc-lanes[data-view="list"], .uc-columns .uc-task { max-width: 60rem; }
 :is(.uc-lanes[data-view="list"], .uc-columns) .uc-task { border-bottom: 1px solid var(--uc-t-line); border-radius: 0; padding-inline: 0; }
-.uc-lanes:not([data-view="list"]) { overflow-x: auto; grid-auto-flow: column; grid-auto-columns: minmax(min(78%, 15rem), 1fr); gap: 0.5rem; scroll-snap-type: x proximity; }
-.uc-lanes:not([data-view="list"]) .uc-lane { min-height: 20rem; scroll-snap-align: start; border-radius: var(--uc-t-radius); padding: 0.875rem 0.625rem 0.625rem; background: var(--uc-t-ground); }
-.uc-lanes:not([data-view="list"]) h3 { padding-inline: 0.375rem; }
-.uc-lanes:not([data-view="list"]) .uc-task { margin-bottom: 0.375rem; padding: 0.625rem 0 0.625rem 0.75rem; background: var(--uc-t-paper); }
-.uc-lanes:not([data-view="list"]) .uc-task-text { font-size: 1rem; }
-/* The lane already names the state, so only the arrow that moves the card is left. */
-.uc-lanes:not([data-view="list"]) .uc-task select { width: 2.75rem; padding: 0; appearance: none; background: linear-gradient(45deg, transparent 49%, currentColor 51%) calc(50% - 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat, linear-gradient(-45deg, transparent 49%, currentColor 51%) calc(50% + 0.14rem) 52% / 0.3125rem 0.3125rem no-repeat; text-indent: 100%; overflow: hidden; white-space: nowrap; }
+:is(.uc-lanes[data-view="list"], .uc-columns) .uc-task > :first-child { margin-inline-start: 0; }
+:is(.uc-lanes[data-view="list"], .uc-columns) .uc-task { grid-template-columns: 2.75rem minmax(0, 1fr); }
+.uc-lanes[data-view="list"] .uc-task { grid-template: auto / 2.75rem minmax(0, 1fr) auto; column-gap: 0.25rem; }
+.uc-lanes[data-view="list"] .uc-task-foot { grid-column: 3; }
 /* On a narrow page the details say the status, so the words get its room. A tap on the words opens them. */
-@container uc-view (width < 34rem) { .uc-task .uc-details + select { display: none; } }
-@media (hover: none) { .uc-view .uc-task > .uc-details { display: none !important; } }
-.uc-task[draggable] { cursor: grab; }
-.uc-lane[data-over] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
+@container uc-view (width < 34rem) { .uc-lanes[data-view="list"] .uc-details + select { display: none; } }
+
+/* Lanes stand side by side. Each one scrolls by itself, so its name and the other lanes stay in view. */
+.uc-lanes:not([data-view="list"]) { overflow-x: auto; grid-auto-flow: column; grid-auto-columns: minmax(min(82%, 14rem), 1fr); gap: 0.5rem; scroll-snap-type: x proximity; }
+.uc-lanes[data-carrying] { scroll-snap-type: none !important; }
+.uc-lanes:not([data-view="list"]) .uc-lane { display: flex; height: var(--uc-lane-height, clamp(22rem, 100dvh - 15rem, 60rem)); min-width: 0; flex-direction: column; scroll-snap-align: start; border-radius: var(--uc-t-radius); padding: 0.75rem 0.375rem 0.375rem; background: var(--uc-t-ground); transition: background-color 0.2s, box-shadow 0.2s; }
+.uc-lanes:not([data-view="list"]) h3 { flex-shrink: 0; padding-inline: 0.5rem; font-size: 1.25rem; }
+.uc-lanes:not([data-view="list"]) h3 span { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.uc-lanes:not([data-view="list"]) ul { min-height: 0; flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 1px 0.25rem 0.25rem; scrollbar-width: thin; }
+:is(.uc-lanes:not([data-view="list"]), .uc-carried) .uc-task { margin-bottom: 0.375rem; padding: 0.625rem 0.625rem 0.4375rem 0.75rem; background: var(--uc-t-paper); box-shadow: 0 1px 2px color-mix(in oklab, var(--uc-t-fill-deep) 10%, transparent); }
+:is(.uc-lanes:not([data-view="list"]), .uc-carried) .uc-task[data-picked] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
+:is(.uc-lanes:not([data-view="list"]), .uc-carried) .uc-task > :is(:first-child, .uc-task-text) { align-self: start; }
+:is(.uc-lanes:not([data-view="list"]), .uc-carried) .uc-task > :first-child { margin-top: -0.625rem; }
+:is(.uc-lanes:not([data-view="list"]), .uc-carried) .uc-task-text { min-height: 0; padding-bottom: 0.25rem; font-size: 0.9375rem; line-height: 1.3; }
+/* A day is a large, thin number, as in the calendar. The weekend is quieter, and today has the color. */
+.uc-lanes[data-view="days"] h3 b { font-size: 2.5rem; font-weight: 200; letter-spacing: -0.05em; line-height: 0.9; }
+.uc-lanes[data-view="days"] :is([data-day="0"], [data-day="6"]) { background: color-mix(in oklab, var(--uc-t-ground) 62%, transparent); }
+.uc-lanes[data-view="days"] [data-today] { background: color-mix(in oklab, var(--uc-t-fill-tint) 72%, var(--uc-t-ground)); }
+.uc-lanes[data-view="days"] [data-today] h3 b { color: var(--uc-t-accent); font-weight: 350; }
+.uc-lanes[data-view="days"] [data-lane="late"] h3 { color: var(--uc-t-hot); }
+.uc-view .uc-add { display: flex; min-height: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.5rem; border-radius: var(--uc-t-radius); padding-inline: 0.625rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
+.uc-add .uc-icon { width: 1.125rem; height: 1.125rem; }
+.uc-add-here { display: flex; min-height: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.25rem; border-radius: var(--uc-t-radius); padding-inline: 0.75rem 0.25rem; background: var(--uc-t-paper); box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
+.uc-add-here[aria-busy] { opacity: 0.6; }
+.uc-add-here input { min-width: 0; flex: 1; border: 0; padding: 0; outline: 0 !important; background: none; color: var(--uc-t-ink); font: inherit; font-size: max(1rem, 16px); }
+.uc-add-here input:placeholder-shown + .uc-step { opacity: 0.35; }
+/* A day beside other fields, as high as they are. */
+.uc-day-field { display: inline-flex; min-width: 0; }
+.uc-day-field > button { display: inline-flex; min-width: 0; min-height: 2.75rem; align-items: center; gap: 0.5rem; border-radius: var(--uc-t-radius); padding-inline: 0.875rem; background: var(--uc-t-paper); box-shadow: inset 0 0 0 1px var(--uc-t-line); color: var(--uc-t-ink); font-size: 0.9375rem; white-space: nowrap; }
+.uc-day-field > button[data-none] { color: var(--uc-t-ink-2); }
+.uc-day-field > button:hover { box-shadow: inset 0 0 0 1px var(--uc-t-accent); }
+.uc-day-field > button:focus-visible { outline: 2px solid var(--uc-t-accent); outline-offset: 2px; }
+.uc-day-field > button .uc-icon { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.uc-add:hover { background: color-mix(in oklab, var(--uc-t-ink) 7%, transparent); color: var(--uc-t-ink); }
+/* With room for several lanes, tasks without a day stay beside the days they can be dragged to. */
+@container uc-view (width >= 56rem) { .uc-lanes[data-view="days"] [data-lane="none"] { position: sticky; z-index: 2; left: 0; box-shadow: 0.75rem 0 1.25rem -1rem color-mix(in oklab, var(--uc-t-fill-deep) 28%, transparent); } }
+
+.uc-task[data-movable] { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.uc-task[data-movable] button { cursor: inherit; }
+.uc-task[data-movable] :is([role="checkbox"], .uc-due, .uc-details) { cursor: pointer; }
+.uc-task[data-leaving] { opacity: 0.35; }
+.uc-lanes[data-carrying], .uc-lanes[data-carrying] * { cursor: grabbing !important; }
+.uc-lane[data-over] { box-shadow: inset 0 0 0 2px var(--uc-t-accent) !important; }
+.uc-lanes:not([data-view="list"]) .uc-lane[data-over] ul::before { display: block; height: 3.25rem; margin-bottom: 0.375rem; border-radius: var(--uc-t-radius); background: color-mix(in oklab, var(--uc-t-accent) 16%, transparent); content: ""; }
+.uc-carried { position: fixed; z-index: 1000; inset: 0 auto auto 0; overflow: visible; margin: 0; border: 0; padding: 0; background: none; pointer-events: none; transform-origin: 50% 1rem; }
+.uc-carried.uc-view .uc-task:not([hidden]) { margin: 0; box-shadow: 0 1.5rem 2.5rem -0.75rem color-mix(in oklab, var(--uc-t-fill-deep) 60%, transparent), 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 8%, transparent); list-style: none; scale: 1.03; }
+
+/* Choosing a day. */
+.uc-picker { position: fixed; z-index: 1000; inset: auto; width: 19rem; max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); overflow-y: auto; margin: 0; border: 0; border-radius: var(--uc-t-radius); padding: 0.375rem; background: var(--uc-t-paper); box-shadow: 0 2rem 4rem -1.25rem color-mix(in oklab, var(--uc-t-fill-deep) 65%, transparent), 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); color: var(--uc-t-ink); }
+.uc-picker .uc-usual { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: space-between; border-radius: var(--uc-t-radius); padding-inline: 0.75rem; font-size: 1rem; }
+.uc-usual span + span { color: var(--uc-t-ink-2); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.uc-picker button:hover { background: color-mix(in oklab, var(--uc-t-ink) 7%, transparent); }
+.uc-picker button[aria-pressed="true"], .uc-picker button[aria-pressed="true"] span { background: var(--uc-t-fill-accent); color: #fff; }
+.uc-picker-month { display: flex; align-items: center; margin-top: 0.375rem; border-top: 1px solid var(--uc-t-line); padding-top: 0.375rem; }
+.uc-picker-month p { flex: 1; font-size: 1rem; text-align: center; }
+.uc-picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.uc-picker-days > span { padding-block: 0.25rem; color: var(--uc-t-ink-2); font-size: 0.75rem; text-align: center; }
+.uc-picker .uc-picker-days button { height: 2.5rem; border-radius: var(--uc-t-radius); font-size: 0.9375rem; font-variant-numeric: tabular-nums; text-align: center; }
+.uc-picker-days button:is([data-out], [data-past]):not([aria-pressed="true"]) { color: var(--uc-t-ink-2); }
+.uc-picker-days button[data-out]:not([aria-pressed="true"]) { opacity: 0.6; }
+.uc-picker-days button[aria-current] { box-shadow: inset 0 0 0 1.5px var(--uc-t-accent); font-weight: 600; }
+@media (pointer: coarse) { .uc-picker .uc-picker-days button { height: 2.75rem; } }
 
 /* Inbox: a list beside the open message. A narrow page shows one at a time. */
 .uc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.25rem; min-height: 2.75rem; margin-bottom: 0.75rem; }
@@ -395,6 +574,10 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-reader-from > :not(.uc-avatar) { min-width: 0; overflow-wrap: anywhere; }
 .uc-reader-from small { display: block; color: var(--uc-t-ink-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .uc-reader .uc-prose { color: var(--uc-t-ink); }
+/* Room for the message that opens here, lighter than one that is open. */
+.uc-waits { display: grid; min-height: min(26rem, 52dvh); place-content: center; justify-items: center; gap: 0.75rem; font-size: 1.125rem; }
+.uc-waits .uc-icon { width: 3rem; height: 3rem; stroke-width: 1; opacity: 0.45; }
+.uc-reader:has(> .uc-waits) { background: color-mix(in oklab, var(--uc-t-paper) 55%, transparent); }
 .uc-reader-back { margin: 0 0 0.75rem -0.5rem !important; }
 .uc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .uc-inbox[data-reading] .uc-reader { display: block; }
@@ -547,8 +730,20 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-chart td { text-align: end; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .uc-peek > div { transition: transform 0.85s var(--uc-t-ease), visibility 0s 0.85s; }
-  .uc-peek > [data-now] { transition: transform 0.85s var(--uc-t-ease), visibility 0s; }
+  /* When a side has turned up, what is on it settles one part after another. */
+  .uc-face[data-turned] :is(.uc-body, .uc-split) > *, .uc-face[data-turned] .uc-rows > li, .uc-face[data-turned] .uc-tiny > * { animation: uc-settle 0.62s var(--uc-t-ease) backwards; animation-delay: calc(0.08s + var(--uc-turn, 0) * 0.06s); }
+  :is(.uc-body, .uc-rows, .uc-split, .uc-tiny) > :nth-child(2) { --uc-turn: 1; }
+  :is(.uc-body, .uc-rows, .uc-split) > :nth-child(3) { --uc-turn: 2; }
+  .uc-rows > :nth-child(4) { --uc-turn: 3; }
+  .uc-rows > :nth-child(5) { --uc-turn: 4; }
+  .uc-rows > :nth-child(n + 6) { --uc-turn: 5; }
+  .uc-face[data-turned] .uc-week i { animation: uc-grow 0.7s var(--uc-t-ease) 0.2s backwards; transform-origin: bottom; }
+  .uc-picker { animation: uc-open 0.24s var(--uc-t-ease); transform-origin: 0 0; }
+  .uc-face[data-turned] .uc-spark { animation: uc-draw 0.9s var(--uc-t-ease) 0.12s backwards; }
 }
 @media (prefers-reduced-motion: reduce) { .uc-tile-live, .uc-tile-live::after { transition: none; } .uc-view .uc-span { animation: none; } }
 @media (prefers-contrast: more) { .uc-tile { --uc-soft: var(--uc-on); border-color: var(--uc-t-ink); } }
+@keyframes uc-settle { from { opacity: 0; transform: translateY(0.625rem); } }
+@keyframes uc-grow { from { transform: scaleY(0); } }
+@keyframes uc-draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
+@keyframes uc-open { from { opacity: 0; transform: translateY(-0.375rem) scale(0.97); } }

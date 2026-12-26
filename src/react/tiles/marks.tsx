@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { columns, dayKey, endOf, eventsOn, hours, isDay, at } from "../../tiles/time.js";
-import type { CalendarEvent, ChartPoint, TileContent, TileFileKind } from "../../tiles/types.js";
+import { addDays, columns, dayKey, endOf, eventsOn, hours, isDay, at } from "../../tiles/time.js";
+import type { CalendarEvent, ChartPoint, TaskItem, TileContent, TileFileKind } from "../../tiles/types.js";
 import { useTileHost } from "./host.js";
 
 const PATHS = {
@@ -25,6 +25,7 @@ const PATHS = {
   pause: "M8 5.5v13M16 5.5v13",
   check: "M5 12.5l4.5 4.5L19 7.5",
   back: "M14.5 6l-6 6 6 6",
+  plus: "M12 5.5v13M5.5 12h13",
   close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   next: "M9.5 6l6 6-6 6",
   open: "M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4",
@@ -83,6 +84,9 @@ export function Spark({ points, bars, marked }: { points: readonly ChartPoint[];
   // Two bars don't fill a wide tile between them.
   const thick = Math.min(step * 0.72, 16);
   const line = points.map(({ value }, index) => value === null ? "" : `${index && points[index - 1]?.value !== null ? "L" : "M"}${x(index).toFixed(2)} ${y(value).toFixed(2)}`).join("");
+  // The space under a line without gaps is tinted, which makes its shape easier to see.
+  const area = !bars && points.length > 2 && points.every(({ value }) => value !== null) && `${line}L100 100L0 100Z`;
+  const last = points.findLast(({ value }) => value !== null);
   // A point with a gap on both sides has no line, so it is drawn as a dot.
   const alone = points.flatMap(({ value }, index) => value !== null && (points[index - 1]?.value ?? null) === null && (points[index + 1]?.value ?? null) === null ? [{ index, value }] : []);
   return (
@@ -91,7 +95,9 @@ export function Spark({ points, bars, marked }: { points: readonly ChartPoint[];
       {bars ? points.map(({ value }, index) => value !== null && (
         <rect key={index} x={x(index) - thick / 2} width={thick} y={Math.min(y(value), y(0))} height={Math.max(0.8, Math.abs(y(value) - y(0)))} fill="currentColor" opacity={marked === undefined || marked === index ? 1 : 0.45} />
       )) : <>
+        {area && <path d={area} fill="currentColor" opacity={0.1} />}
         <path d={line} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {last && !alone.length && <path d={`M${x(points.indexOf(last))} ${y(last.value ?? 0)}h0`} stroke="currentColor" strokeWidth={7} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         {alone.map(({ index, value }) => <path key={index} d={`M${x(index)} ${y(value)}h0`} stroke="currentColor" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
       </>}
     </svg>
@@ -118,6 +124,46 @@ export function DayLine({ events, day }: { events: readonly CalendarEvent[]; day
       {marks.map((hour, index) => <span key={hour} data-end={["start", undefined, "end"][index]} style={{ left: place(hour) }}>{named(hour)}</span>)}
     </div>
   );
+}
+
+/** The next seven days side by side, each with what `mark` draws on it. */
+export function Week({ short, kind, mark }: { short?: boolean; kind: "events" | "tasks"; mark: (day: Date) => { drawn: ReactNode; busy: boolean } }) {
+  const { now, date } = useTileHost();
+  return (
+    <div className="uc-week" data-kind={kind} aria-hidden>
+      {Array.from({ length: 7 }, (_, index) => addDays(now, index)).map((day, index) => {
+        const { drawn, busy } = mark(day);
+        return <div key={dayKey(day)} data-today={index === 0 || undefined} data-busy={busy || undefined} data-weekend={[0, 6].includes(day.getDay()) || undefined}><span>{date(day, { weekday: short ? "narrow" : "short" })}</span><b>{day.getDate()}</b><div>{drawn}</div></div>;
+      })}
+    </div>
+  );
+}
+
+/** A week of events, each one as long as it lasts. */
+export function EventWeek({ events, short }: { events: readonly CalendarEvent[]; short?: boolean }) {
+  const { now } = useTileHost();
+  const days = Array.from({ length: 7 }, (_, index) => addDays(now, index));
+  const timed = (day: Date) => eventsOn(events, day).filter(event => !isDay(event.start));
+  const on = (moment: Date, day: Date) => dayKey(moment) === dayKey(day) ? hours(moment) : moment < day ? 0 : 24;
+  const all = days.flatMap(day => timed(day).map(event => [on(at(event.start), day), on(endOf(event), day)] as const));
+  const from = Math.min(8, ...all.map(([start]) => start)), to = Math.max(19, ...all.map(([, end]) => end));
+  const place = (hour: number) => ((hour - from) / (to - from)) * 100;
+  return <Week short={short} kind="events" mark={day => {
+    const own = timed(day), whole = eventsOn(events, day).length > own.length;
+    return { busy: whole || own.length > 0, drawn: <>
+      {whole && <em />}
+      {columns(own).map(({ event, column, of }) => { const top = place(on(at(event.start), day)); return <i key={event.id} data-major={event.major || undefined} data-past={endOf(event) <= now || undefined} style={{ top: `${top}%`, height: `max(3px, ${(place(on(endOf(event), day)) - top).toFixed(1)}% - 1px)`, left: `${(column / of) * 100}%`, width: `calc(${100 / of}% - ${of > 1 ? 1 : 0}px)` }} />; })}
+    </> };
+  }} />;
+}
+
+/** A week of tasks, one block for each. */
+export function TaskWeek({ items, short }: { items: readonly TaskItem[]; short?: boolean }) {
+  const MOST = 5;
+  return <Week short={short} kind="tasks" mark={day => {
+    const due = items.filter(item => item.status !== "done" && item.due?.slice(0, 10) === dayKey(day));
+    return { busy: due.length > 0, drawn: <>{due.length > 0 && <small>{due.length}</small>}{due.slice(0, MOST).map(item => <i key={item.id} data-doing={item.status === "doing" || undefined} />)}</> };
+  }} />;
 }
 
 const WAVE = Array.from({ length: 48 }, (_, index) => 0.22 + 0.74 * Math.abs(Math.sin(index * 0.9) * Math.cos(index * 0.37 + 1)));

@@ -33,7 +33,8 @@
 /* Tiles are not inside .uc-root, so a wall or a page can hold them directly. */
 .uc-tile,
 .uc-view,
-.uc-wall-box {
+.uc-wall-box,
+.uc-day-field {
   --uc-t-paper: var(--surface);
   --uc-t-ground: var(--sunken);
   --uc-t-ink: var(--ink);

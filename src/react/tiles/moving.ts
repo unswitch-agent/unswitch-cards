@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { addDays, at, dayKey, endOf, isDay } from "../../tiles/time.js";
 import type { CalendarEvent } from "../../tiles/types.js";
+import { grab } from "./grab.js";
 
 /** Where an event would go, or the time that is being drawn for a new one. */
 export interface Ghost { event?: CalendarEvent; start: Date; end: Date }
@@ -13,11 +14,9 @@ export interface Moving {
   onCreate?: (start: Date, end?: Date) => void;
 }
 type How = "move" | "end" | "new";
-interface Grab { how: How; event?: CalendarEvent; x: number; y: number; touch: boolean; on: boolean; offset: number; from: Date; ghost?: Ghost; stop: AbortController }
+interface Taken { how: How; event?: CalendarEvent; offset: number; from: Date }
 
 const STEP = 15, MINUTE = 60_000, DAY = 1_440;
-/** A finger rests this long before it takes an event, so that moving it earlier still scrolls the page. */
-const HOLD = 400, SLACK = 5;
 const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
 const onDay = (day: Date, minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
 const snap = (minutes: number) => Math.round(minutes / STEP) * STEP;
@@ -42,12 +41,12 @@ function shifted(event: CalendarEvent, start: Date): Ghost {
  */
 export function useMoving(root: RefObject<HTMLElement | null>, first: number, rows: number, { movable, onMove, onCreate }: Moving) {
   const [ghost, setGhost] = useState<Ghost>();
-  const grab = useRef<Grab>(undefined);
+  const held = useRef<ReturnType<typeof grab>>(undefined);
   // The page would scroll under the finger that holds an event. Only a listener that is there from the start may stop it.
   useEffect(() => {
-    const node = root.current, hold = (event: TouchEvent) => { if (grab.current?.on) event.preventDefault(); };
+    const node = root.current, hold = (event: TouchEvent) => { if (held.current?.on) event.preventDefault(); };
     node?.addEventListener("touchmove", hold, { passive: false });
-    return () => { node?.removeEventListener("touchmove", hold); grab.current?.stop.abort(); };
+    return () => { node?.removeEventListener("touchmove", hold); held.current?.stop.abort(); };
   }, [root]);
 
   /** The day and minute under the pointer. Beyond the edges it is the nearest day. */
@@ -59,7 +58,7 @@ export function useMoving(root: RefObject<HTMLElement | null>, first: number, ro
     const { top, height } = nearest.box;
     return { day: at(nearest.node.dataset["day"]), minutes: (first + ((y - top) / (height || 1)) * rows) * 60 };
   };
-  const target = ({ how, event, offset, from }: Grab, x: number, y: number): Ghost | undefined => {
+  const target = ({ how, event, offset, from }: Taken, x: number, y: number): Ghost | undefined => {
     const place = under(x, y);
     if (!place) return;
     const { day, minutes } = place;
@@ -68,8 +67,7 @@ export function useMoving(root: RefObject<HTMLElement | null>, first: number, ro
     if (how === "new") return now < from ? { start: now, end: from } : { start: from, end: now > from ? now : new Date(from.getTime() + STEP * MINUTE) };
     return event && { event, start: from, end: new Date(Math.max(from.getTime() + STEP * MINUTE, now.getTime())) };
   };
-  const show = (next: Ghost | undefined) => { if (grab.current) grab.current.ghost = next; setGhost(next); };
-  const leave = () => { grab.current?.stop.abort(); grab.current = undefined; setGhost(undefined); };
+  const leave = () => { held.current = undefined; setGhost(undefined); };
   const done = (last: Ghost | undefined) => {
     leave();
     if (!last) return;
@@ -80,40 +78,21 @@ export function useMoving(root: RefObject<HTMLElement | null>, first: number, ro
 
   const take = (pointer: PointerEvent, how: How, event?: CalendarEvent) => {
     // A new event is drawn with the mouse only. A finger on a free hour scrolls.
-    if (pointer.button !== 0 || grab.current?.on || how === "new" && pointer.pointerType !== "mouse") return;
+    if (pointer.button !== 0 || held.current?.on || how === "new" && pointer.pointerType !== "mouse") return;
     const { clientX: x, clientY: y } = pointer, place = under(x, y);
     if (!place) return;
-    grab.current?.stop.abort();
-    const stop = new AbortController(), { signal } = stop, touch = pointer.pointerType === "touch";
+    held.current?.stop.abort();
     const from = event ? at(event.start) : onDay(place.day, between(Math.floor(place.minutes / STEP) * STEP, 0, DAY - STEP));
     // Held where it was taken, so an event never jumps to the pointer.
     const offset = !event ? 0 : isDay(event.start) ? daysFrom(from, place.day) : place.minutes + daysFrom(from, place.day) * DAY - minutesOf(from);
-    const mine: Grab = grab.current = { how, event, x, y, touch, on: false, offset, from, stop };
-    const begin = () => { mine.on = true; show(target(mine, mine.x, mine.y)); };
-    const wait = touch ? setTimeout(begin, HOLD) : undefined;
-    signal.addEventListener("abort", () => clearTimeout(wait));
-    window.addEventListener("pointermove", move => {
-      const far = Math.hypot(move.clientX - x, move.clientY - y) > SLACK;
-      mine.x = move.clientX;
-      mine.y = move.clientY;
-      if (mine.on) show(target(mine, mine.x, mine.y));
-      else if (far && touch) leave();
-      else if (far) begin();
-    }, { signal });
-    window.addEventListener("pointerup", () => {
-      if (!mine.on) return leave();
-      // Letting go is not a click on what happens to be there.
-      const quiet = (click: Event) => { click.stopPropagation(); click.preventDefault(); };
-      window.addEventListener("click", quiet, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener("click", quiet, { capture: true }));
-      done(mine.ghost);
-    }, { signal });
-    window.addEventListener("pointercancel", leave, { signal });
-    window.addEventListener("keydown", key => { if (key.key === "Escape" && mine.on) { key.stopPropagation(); leave(); } }, { signal, capture: true });
+    const taken: Taken = { how, event, offset, from };
+    let last: Ghost | undefined;
+    const show = (x: number, y: number) => { last = target(taken, x, y); setGhost(last); };
+    held.current = grab(pointer, { begin: show, move: show, drop: () => done(last), leave });
   };
 
   const keys = (key: KeyboardEvent, event: CalendarEvent) => {
-    const mine = ghost?.event?.id === event.id && !grab.current ? ghost : undefined;
+    const mine = ghost?.event?.id === event.id && !held.current ? ghost : undefined;
     const stop = () => { key.preventDefault(); key.stopPropagation(); };
     if (mine && key.key === "Enter") { stop(); return done(mine); }
     if (mine && key.key === "Escape") { stop(); return setGhost(undefined); }
@@ -130,14 +109,14 @@ export function useMoving(root: RefObject<HTMLElement | null>, first: number, ro
   return {
     ghost,
     /** Whether the pointer holds something now. */
-    held: !!grab.current?.on,
+    held: !!held.current?.on,
     grip: (event: CalendarEvent) => movable?.(event) && onMove ? {
       "data-movable": "",
       onPointerDown: (pointer: PointerEvent) => take(pointer, "move", event),
       onKeyDown: (key: KeyboardEvent) => keys(key, event),
-      onBlur: () => { if (!grab.current) setGhost(undefined); },
+      onBlur: () => { if (!held.current) setGhost(undefined); },
       // A long press would open the browser's own menu.
-      onContextMenu: (menu: MouseEvent) => { if (grab.current?.touch) menu.preventDefault(); },
+      onContextMenu: (menu: MouseEvent) => { if (held.current?.touch) menu.preventDefault(); },
     } : {},
     stretch: (event: CalendarEvent) => movable?.(event) && onMove ? (pointer: PointerEvent) => { pointer.stopPropagation(); take(pointer, "end", event); } : undefined,
     draw: onCreate && ((pointer: PointerEvent) => { if (pointer.target === pointer.currentTarget) take(pointer, "new"); }),
