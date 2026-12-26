@@ -1,6 +1,6 @@
 import { type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { InboxMessage, TileContentMap } from "../../tiles/types.js";
-import { Check } from "./face.js";
+import { Check } from "./blocks.js";
 import { useFinger } from "./finger.js";
 import { useTileHost } from "./host.js";
 import { Avatar, Icon } from "./marks.js";
@@ -171,7 +171,7 @@ export function InboxView({ content: { messages }, messageBy, messageActions, me
           <p className="uc-reader-from"><Avatar name={reading.from} /><span><bdi>{reading.from}</bdi><small>{[messageBy?.(reading), reading.at && moment(reading.at)].filter(Boolean).join(" · ")}</small></span></p>
           {messageActions && <div className="uc-actions">{messageActions(reading)}</div>}
           {messageBody ? messageBody(reading) : reading.preview && <p className="uc-prose">{reading.preview}</p>}
-        </> : <p className="uc-none">{strings.chooseMessage}</p>}
+        </> : <p className="uc-none uc-waits"><Icon name="inbox" /><span>{strings.chooseMessage}</span></p>}
       </article>
     </div>
   );

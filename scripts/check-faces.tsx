@@ -2,10 +2,11 @@
 // Needs Google Chrome, or the browser that UC_BROWSER points to. With --photos <folder> it also saves what it drew.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TileFace, TileHost, TileView } from "../src/react/tiles/index.js";
+import { TileFace, TileHost, TileView, useSideCount } from "../src/react/tiles/index.js";
 import { TILE_CATALOG, TILE_EXAMPLE_NOW } from "../src/tiles/registry.js";
-import { TILE_SIZES, type TileType } from "../src/tiles/types.js";
+import { TILE_SIZES, type TileContent, type TileSize, type TileType } from "../src/tiles/types.js";
 import { HARD_TILES, NAMES, STATUS } from "./hard-tiles.js";
 
 const css = readFileSync(new URL("../src/styles/tiles.css", import.meta.url), "utf8");
@@ -15,6 +16,9 @@ const inter = readFileSync(new URL("index.css", fonts), "utf8")
   .replace(/url\(([^)]+)\)/g, (_all, file: string) => `url(data:font/woff2;base64,${readFileSync(new URL(file, fonts), "base64")})`);
 const at = process.argv.indexOf("--photos");
 const photos = at > 0 ? process.argv[at + 1] : undefined;
+/** While working on one type: `--type tasks` draws only that one, and `--example` only what the catalog shows. */
+const typeAt = process.argv.indexOf("--type"), wanted = typeAt > 0 ? process.argv[typeAt + 1] : undefined;
+const TILES = HARD_TILES.filter(({ type, sample }) => (!wanted || type === wanted) && (sample === "example" || !process.argv.includes("--example")));
 const now = new Date(TILE_EXAMPLE_NOW);
 /** The side of a small tile: the narrowest phone, a usual phone, and two computers. */
 const UNITS = [66, 83, 98, 118];
@@ -39,7 +43,8 @@ const measure = () => {
       let left = -Infinity, right = Infinity, top = -Infinity, bottom = Infinity, sideways = false, fades = false;
       for (let up: HTMLElement | null = parent; up && box.contains(up); up = up.parentElement) {
         const own = getComputedStyle(up), rect = up.getBoundingClientRect();
-        if (own.maskImage !== "none") fades = true;
+        // What fades out, or can be scrolled to, may end in the middle of a line.
+        if (own.maskImage !== "none" || own.overflowY === "auto") fades = true;
         if (own.textOverflow === "ellipsis" && own.overflowX !== "visible" || own.webkitLineClamp !== "none") sideways = true;
         if (own.overflowX !== "visible") { left = Math.max(left, rect.left); right = Math.min(right, rect.right); top = Math.max(top, rect.top); bottom = Math.min(bottom, rect.bottom); }
         if (own.overflowX === "auto") sideways = true;
@@ -67,6 +72,8 @@ const measure = () => {
     const called = name?.querySelector("span"), status = name?.querySelector("span + span:not([data-count])");
     if (called && status && called.scrollHeight > called.clientHeight + 2 && status.getBoundingClientRect().top < called.getBoundingClientRect().bottom - 2) say("the status leaves no room for the name");
     for (const drawing of box.querySelectorAll(".uc-spark")) {
+      // Left out on purpose, where there is only room for the figure.
+      if (!drawing.getClientRects().length) continue;
       const { width, height } = drawing.getBoundingClientRect();
       if (width < 24 || height < 16) say(`the drawing is ${Math.round(width)} by ${Math.round(height)}`);
     }
@@ -86,16 +93,20 @@ const measure = () => {
   return { boxes: document.querySelectorAll("[data-box]").length, problems: [...new Set(problems)] };
 };
 
-const faces = (unit: number) => HARD_TILES.flatMap(({ type, sample, content }) => TILE_SIZES.flatMap(size => Object.entries(NAMES).filter(([kind]) => kind === "plain" || kind === "status" || sample === "example").map(([kind, name]) => {
+/** Every side of a tile on its own, because only one of them is in view on a real one. */
+function Sides({ content, size, children }: { content: TileContent; size: TileSize; children: (only: number) => ReactNode }) {
+  return Array.from({ length: useSideCount()(content, size) }, (_, only) => children(only));
+}
+const faces = (unit: number) => TILES.flatMap(({ type, sample, content }) => TILE_SIZES.flatMap(size => Object.entries(NAMES).filter(([kind]) => kind === "plain" || kind === "status" || sample === "example").map(([kind, name]) => {
   const [wide, high] = SPAN[size];
-  return (
-    <div key={`${type}-${sample}-${size}-${kind}`} className="uc-tile" data-size={size} data-tone={TILE_CATALOG[type].tone} data-box={`${type} ${sample}, ${size} at ${unit}${kind === "plain" ? "" : `, ${kind} name`}`} style={{ width: side(wide, unit), height: side(high, unit) }}>
-      <TileFace content={content} size={size} name={name} source={kind === "status" ? STATUS : undefined} />
+  return <Sides key={`${type}-${sample}-${size}-${kind}`} content={content} size={size}>{only => (
+    <div key={only} className="uc-tile" data-size={size} data-tone={TILE_CATALOG[type].tone} data-box={`${type} ${sample}, ${size} at ${unit}${kind === "plain" ? "" : `, ${kind} name`}${only ? `, back ${only}` : ""}`} style={{ width: side(wide, unit), height: side(high, unit) }}>
+      <TileFace content={content} size={size} name={name} source={kind === "status" ? STATUS : undefined} only={only} />
     </div>
-  );
+  )}</Sides>;
 })));
 const LAYOUTS: Partial<Record<TileType, readonly string[]>> = { tasks: ["list", "board", "days"], calendar: ["week", "month", "day"] };
-const pages = (width: number) => HARD_TILES.flatMap(({ type, sample, content }) => (LAYOUTS[type] ?? [undefined]).map(view => (
+const pages = (width: number) => TILES.flatMap(({ type, sample, content }) => (LAYOUTS[type] ?? [undefined]).map(view => (
   <div key={`${type}-${sample}-${view}`} data-page="" data-box={`${type} ${sample}, ${view ?? "page"} at ${width}`} style={{ width }}><TileView content={content} view={view} /></div>
 )));
 

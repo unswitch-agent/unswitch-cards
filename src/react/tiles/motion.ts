@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const EASE = "cubic-bezier(.16,.84,.24,1)";
-const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Asks one tile to turn. With a detail, to the side of that name. */
+export const TURN = "uc-turn";
+export const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Things marked `data-flip` slide from where they were to where they are when `layout` changes. */
-export function useFlip(root: RefObject<HTMLElement | null>, layout: string): void {
+/** Things marked `data-flip` slide from where they were to where they are when `layout` changes. Call what it returns to say that something is at another place now, such as under the pointer. */
+export function useFlip(root: RefObject<HTMLElement | null>, layout: string): (key: string, place: DOMRect) => void {
   const seen = useRef<{ layout: string; places: Map<string, DOMRect> }>(null);
   useLayoutEffect(() => {
     const box = root.current;
@@ -27,13 +29,37 @@ export function useFlip(root: RefObject<HTMLElement | null>, layout: string): vo
     }
     seen.current = { layout, places };
   });
+  return (key, { left, top, width, height }) => {
+    const from = root.current?.getBoundingClientRect();
+    if (from) seen.current?.places.set(key, new DOMRect(left - from.left, top - from.top, width, height));
+  };
 }
 
-/** Tiles lean toward the pointer, and those with several faces take turns. Both stop when a person asks for less motion. */
-export function useLiveTiles(root: RefObject<HTMLElement | null>, on = true): void {
+const FLAT = "perspective(56rem) rotateX(0deg)";
+/** How long a turn takes, and the part of it after which the other side is there. */
+const TURN_MS = 900, HALF = 0.36;
+/** Turns the tile over its own middle. The sides change while it is seen from the edge, so one flat surface is enough. */
+export function turnOver(inside: HTMLElement, change: () => void): () => void {
+  const tile = inside.closest<HTMLElement>(".uc-tile");
+  if (!tile?.animate || still()) { change(); return () => undefined; }
+  const turning = tile.animate([
+    { transform: FLAT, filter: "brightness(1)", easing: "cubic-bezier(.5,.05,.85,.5)" },
+    { offset: HALF, transform: "perspective(56rem) rotateX(-90deg)", filter: "brightness(.72)", easing: "step-end" },
+    { offset: HALF + 0.0001, transform: "perspective(56rem) rotateX(90deg)", filter: "brightness(1.18)", easing: EASE },
+    { transform: FLAT, filter: "brightness(1)" },
+  ], { duration: TURN_MS });
+  const half = setTimeout(change, TURN_MS * HALF);
+  return () => { clearTimeout(half); turning.cancel(); };
+}
+
+/** The front rests, a back is shown long enough to read, and never do two tiles begin at once. Of so many tiles in view, one may show its back, so a wall stays what the person knows. */
+const FRONT_MS = 9_000, BACK_MS = 6_500, APART_MS = 1_300, ONE_OF = 5;
+
+/** Tiles lean toward the pointer, and those with a back turn to it now and then. Both stop when a person asks for less motion. */
+export function useLiveTiles(root: RefObject<HTMLElement | null>, { lean: leans = true, turn: turns = true }: { lean?: boolean; turn?: boolean } = {}): void {
   useEffect(() => {
     const wall = root.current;
-    if (!wall || !on) return;
+    if (!wall || !leans) return;
     let hot: HTMLElement | null = null;
     const cool = () => {
       for (const name of ["--uc-rx", "--uc-ry", "--uc-sheen", "--uc-press"]) hot?.style.removeProperty(name);
@@ -61,22 +87,7 @@ export function useLiveTiles(root: RefObject<HTMLElement | null>, on = true): vo
     wall.addEventListener("pointerleave", cool);
     window.addEventListener("pointerup", cool);
     window.addEventListener("pointercancel", cool);
-    let turn = 0;
-    const timer = setInterval(() => {
-      if (still() || document.hidden || wall.closest("[inert]")) return;
-      const peeks = wall.querySelectorAll<HTMLElement>(".uc-peek");
-      const peek = peeks[turn++ % (peeks.length || 1)];
-      // Never change what someone is pointing at or has reached with the keyboard.
-      if (!peek || peek.closest(".uc-tile")?.matches(":hover, :focus-within")) return;
-      const faces = [...peek.children];
-      const now = faces.findIndex(face => face.hasAttribute("data-now"));
-      faces.forEach((face, index) => {
-        face.toggleAttribute("data-now", index === (now + 1) % faces.length);
-        face.toggleAttribute("data-gone", index === now);
-      });
-    }, 3_400);
     return () => {
-      clearInterval(timer);
       cool();
       wall.removeEventListener("pointermove", move);
       wall.removeEventListener("pointerdown", press);
@@ -84,5 +95,42 @@ export function useLiveTiles(root: RefObject<HTMLElement | null>, on = true): vo
       window.removeEventListener("pointerup", cool);
       window.removeEventListener("pointercancel", cool);
     };
-  }, [root, on]);
+  }, [root, leans]);
+
+  useEffect(() => {
+    const wall = root.current;
+    if (!wall || !turns) return;
+    /** Since when each tile has shown the side it shows, counting only the time someone could see it. */
+    const seen = new WeakMap<Element, { side: string | undefined; time: number }>();
+    let first = true, rest = 0;
+    const timer = setInterval(() => {
+      if (still() || document.hidden || wall.closest("[inert]")) return;
+      rest = Math.max(0, rest - 250);
+      const next: Partial<Record<"front" | "back", { tile: HTMLElement; over: number }>> = {};
+      let inView = 0, onBack = 0;
+      const tiles = wall.querySelectorAll<HTMLElement>(".uc-sides:not([data-sides='1'], [data-sides='0'])");
+      for (const [index, tile] of tiles.entries()) {
+        const { side } = tile.dataset, back = side !== "0";
+        let known = seen.get(tile);
+        // They start out of step, so the wall never turns in unison.
+        if (!known || known.side !== side) seen.set(tile, known = { side, time: first ? FRONT_MS * 0.5 - (index % 7) * 1_100 : back ? 0 : -((index * 37) % 11) * 400 });
+        // What someone is pointing at or has reached with the keyboard stays, and what is out of sight waits.
+        const box = tile.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > window.innerHeight) continue;
+        inView++;
+        if (back) onBack++;
+        if (tile.closest(".uc-tile")?.matches(":hover, :focus-within")) continue;
+        known.time += 250;
+        const over = known.time - (back ? BACK_MS : FRONT_MS), longest = next[back ? "back" : "front"];
+        if (over >= 0 && (!longest || over > longest.over)) next[back ? "back" : "front"] = { tile, over };
+      }
+      first = false;
+      // One that has shown its back goes on first. The tile that rested longest is next, once there is room for it.
+      const turn = next.back ?? (onBack < Math.max(1, Math.round(inView / ONE_OF)) ? next.front : undefined);
+      if (!turn || rest) return;
+      rest = APART_MS;
+      turn.tile.dispatchEvent(new CustomEvent(TURN));
+    }, 250);
+    return () => clearInterval(timer);
+  }, [root, turns]);
 }

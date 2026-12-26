@@ -133,13 +133,19 @@ export interface TileSpec<T extends TileType = TileType> {
   repeats: readonly TileRepeat[];
   refresh: TileRefresh;
   views: Readonly<Record<TileView, string>>;
+  /** What the tile turns over to now and then, when it has it. */
+  back: string;
   /** The data, in words an assistant can follow. */
   fields: string;
   example: TileContentMap[T];
 }
 
 export interface TileStrings {
+  addTask: string;
+  /** Said of a mailbox with nothing left to do. */
+  allRead: string;
   allDay: string;
+  average: string;
   board: string;
   back: string;
   calendarView: string;
@@ -149,25 +155,39 @@ export interface TileStrings {
   chooseMessage: string;
   /** {count} is replaced. */
   chosen: string;
+  /** Beside a task that has no day yet. */
+  chooseDay: string;
   day: string;
+  /** {name} is replaced. */
+  dayOf: string;
   days: string;
   /** {name} is replaced. */
   details: string;
   done: string;
   doing: string;
+  /** Under how many tasks are to be done by today. */
+  due: string;
   empty: string;
+  highest: string;
   /** {count} is replaced. */
   inAll: string;
   later: string;
   list: string;
+  lowest: string;
   month: string;
   /** Said while an event is being moved with the keyboard. */
   moveKeys: string;
   needsReply: string;
   next: string;
+  nextWeek: string;
+  /** Takes the day off a task. */
+  noDay: string;
+  /** Over the tasks that have none. */
   noDate: string;
   nothingPlanned: string;
   numbers: string;
+  /** Under how many tasks are still open. */
+  open: string;
   /** {done} and {total} are replaced. */
   ofTotal: string;
   overdue: string;
@@ -191,7 +211,10 @@ export interface TileStrings {
 }
 
 export const DEFAULT_TILE_STRINGS: TileStrings = {
+  addTask: "Add a task",
+  allRead: "All caught up",
   allDay: "All day",
+  average: "Average",
   board: "Board",
   back: "Back to the list",
   calendarView: "Calendar view",
@@ -199,22 +222,30 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   chooseAll: "Choose all",
   chooseMessage: "Choose a message",
   chosen: "{count} chosen",
+  chooseDay: "Choose a day",
   day: "Day",
+  dayOf: "Day for {name}",
   days: "Days",
   details: "Details of {name}",
   done: "Done",
   doing: "Doing",
+  due: "Due by today",
   empty: "Nothing here",
+  highest: "Highest",
   inAll: "{count} in all",
   later: "Later",
   list: "List",
+  lowest: "Lowest",
   month: "Month",
   moveKeys: "Press Enter to move it here, or Escape to leave it",
   needsReply: "Needs a reply",
   next: "Next",
-  noDate: "No date",
+  nextWeek: "Next week",
+  noDay: "No day",
+  noDate: "No day yet",
   nothingPlanned: "Nothing planned",
   numbers: "The numbers",
+  open: "Open",
   ofTotal: "{done} of {total}",
   overdue: "Overdue",
   pause: "Pause",

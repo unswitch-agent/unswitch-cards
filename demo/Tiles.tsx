@@ -11,6 +11,7 @@ export function Tiles() {
   const [dark, setDark] = useState(query.get("theme") === "dark");
   const [content, setContent] = useState<Record<TileType, TileContent>>(() => Object.fromEntries(TILE_TYPES.map(name => [name, TILE_CATALOG[name].example])) as Record<TileType, TileContent>);
   const [sizes, setSizes] = useState<Record<TileType, TileSize>>(() => Object.fromEntries(TILE_TYPES.map(name => [name, TILE_CATALOG[name].startsAt])) as Record<TileType, TileSize>);
+  const [view, setView] = useState(query.get("view") ?? undefined);
   const [playing, setPlaying] = useState(false);
   const wall = useRef<HTMLUListElement>(null);
   const now = useMemo(() => at(TILE_EXAMPLE_NOW), []);
@@ -23,6 +24,14 @@ export function Tiles() {
     const next: TileContent = current.type === "tasks" ? { ...current, items: current.items.map(item => item.id === id ? { ...item, status } : item) }
       : current.type === "today" ? { ...current, tasks: current.tasks?.map(item => item.id === id ? { ...item, status } : item) } : current;
     setContent({ ...content, [type]: next });
+  };
+  const setDue = (id: string, due: string | null) => {
+    const { tasks } = content;
+    if (tasks.type === "tasks") setContent({ ...content, tasks: { ...tasks, items: tasks.items.map(({ due: _was, ...item }) => item.id === id && due ? { ...item, due } : item.id === id ? item : { ...item, ...(_was ? { due: _was } : {}) }) } });
+  };
+  const add = (title: string, due?: string) => {
+    const { tasks } = content;
+    if (tasks.type === "tasks") setContent({ ...content, tasks: { ...tasks, items: [...tasks.items, { id: `new-${tasks.items.length}`, title, status: "todo", ...(due ? { due } : {}) }] } });
   };
   return (
     <div data-theme={dark ? "dark" : "light"} className="demo-tiles">
@@ -52,8 +61,8 @@ export function Tiles() {
             ))}
           </div>
           <h2>Full page</h2>
-          <p>{TILE_CATALOG[type].views.full}</p>
-          <TileView content={content[type]} onStatus={mark} />
+          <p>{TILE_CATALOG[type].views.full}. On its back: {TILE_CATALOG[type].back.toLowerCase()}.</p>
+          <TileView content={content[type]} onStatus={mark} onDue={setDue} onAdd={add} onOpen={() => undefined} onPick={() => undefined} view={view} onView={setView} />
         </>}
       </TileHost>
     </div>

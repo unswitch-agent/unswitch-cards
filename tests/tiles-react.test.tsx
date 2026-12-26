@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { TileFace, TileHost, TileView } from "../src/react/tiles/index.js";
+import { TileDayField, TileFace, TileHost, TileSides, TileView, useLiveTiles } from "../src/react/tiles/index.js";
 import { at, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES } from "../src/tiles/index.js";
 
 let dom: JSDOM;
@@ -11,14 +11,16 @@ let root: Root;
 beforeEach(() => {
   dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/" });
   const { window } = dom;
-  Object.assign(globalThis, { window, document: window.document, AbortController: window.AbortController, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node, requestAnimationFrame: (run: () => void) => { run(); return 0; }, CSS: { escape: (text: string) => text }, DOMRect: class { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} }, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, { window, document: window.document, AbortController: window.AbortController, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node, requestAnimationFrame: (run: () => void) => { run(); return 0; }, CSS: { escape: (text: string) => text }, DOMRect: class { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} }, IS_REACT_ACT_ENVIRONMENT: true });
   root = createRoot(window.document.getElementById("root") as HTMLElement);
 });
 afterEach(() => { act(() => root.unmount()); dom.window.close(); });
 
 const render = (node: ReactNode) => act(() => root.render(<TileHost now={at(TILE_EXAMPLE_NOW)} locale="en-GB">{node}</TileHost>));
 const text = () => dom.window.document.body.textContent ?? "";
-const all = (query: string) => [...dom.window.document.querySelectorAll<HTMLElement>(query)];
+const all = <T extends HTMLElement = HTMLElement>(query: string) => [...dom.window.document.querySelectorAll<T>(query)];
+/** The side that is in view and read aloud. */
+const front = () => all(".uc-face[data-now]")[0]?.textContent ?? "";
 const press = (name: string) => {
   const button = all("button").find(node => (node.getAttribute("aria-label") ?? node.textContent ?? "").startsWith(name));
   assert.ok(button, `Missing ${name}`);
@@ -31,18 +33,22 @@ describe("tile faces", () => {
     for (const type of TILE_TYPES) for (const size of TILE_SIZES) {
       render(<TileFace content={example[type].example} size={size} name="My tile" />);
       assert.match(text(), /My tile/, `${type} ${size}`);
-      assert.equal(all(`.uc-face[data-type="${type}"]`).length, 1, `${type} ${size}`);
+      assert.equal(all(`.uc-face[data-type="${type}"][data-now]:not([aria-hidden])`).length, 1, `${type} ${size}`);
+      assert.equal(all(".uc-face").length, all(".uc-face[data-back][aria-hidden=true]").length + 1, "a back is never read aloud");
+      // A recording keeps its button where it is, and a short note or a file with room for its line has nothing more to say.
+      if (!["audio", "note", "file"].includes(type)) assert.ok(all(".uc-face").length > 1 || size === "large", `${type} ${size} has a back`);
     }
   });
 
   it("keeps the rows the catalog promises", () => {
-    const rows = (type: "list" | "tasks" | "inbox" | "progress", size: "medium" | "wide" | "large") => { render(<TileFace content={example[type].example} size={size} name="x" />); return all(".uc-rows li").length; };
+    const rows = (type: "list" | "tasks" | "inbox" | "progress", size: "medium" | "wide" | "large") => { render(<TileFace content={example[type].example} size={size} name="x" />); return all("[data-now] .uc-rows li").length; };
     assert.deepEqual([rows("list", "medium"), rows("list", "wide"), rows("list", "large")], [3, 3, 4]);
-    assert.match(text(), /^(?!.*in all)/);
+    assert.match(front(), /^(?!.*in all)/);
     assert.deepEqual([rows("tasks", "medium"), rows("tasks", "large")], [3, 5]);
-    assert.deepEqual([rows("inbox", "wide"), rows("inbox", "large")], [3, 4]);
+    assert.deepEqual([rows("inbox", "wide"), rows("inbox", "large")], [3, 3]);
+    assert.match(front(), /^MOMaya Okafor.*Runway number before the review.*Inês Duarte/, "the one that matters most is open, with the others below it");
     rows("list", "medium");
-    assert.match(text(), /4 in all/);
+    assert.match(front(), /4 in all/);
   });
 
   it("shows several measures, each with its own unit", () => {
@@ -50,7 +56,7 @@ describe("tile faces", () => {
     assert.match(text(), /82Sleep score.*Pulse54 bpm.*Deep sleep48 min.*4 in all/);
     render(<TileFace content={example.stats.example} size="large" name="Sleep" />);
     assert.deepEqual([all(".uc-stats li").length, all(".uc-stats .uc-spark").length], [4, 4]);
-    assert.deepEqual(all(".uc-change").map(node => [node.textContent, node.dataset.to, node.dataset.good]), [["+6", "up", "true"], ["+2 bpm", "up", "false"]], "the arrow follows the number, the color says if it is welcome");
+    assert.deepEqual(all("[data-now] .uc-change").map(node => [node.textContent, node.dataset.to, node.dataset.good]), [["+6", "up", "true"], ["+2 bpm", "up", "false"]], "the arrow follows the number, the color says if it is welcome");
     render(<TileView content={example.stats.example} />);
     assert.match(text(), /Deep sleep48 minThe goal is 1 h/);
   });
@@ -93,10 +99,72 @@ describe("tile faces", () => {
     assert.deepEqual(heard().toSorted(), [", Doing", ", Done"]);
   });
 
-  it("reads only one of the faces that take turns", () => {
-    render(<TileFace content={example.inbox.example} size="medium" name="Inbox" />);
-    assert.equal(all(".uc-peek > div").length, 3);
-    assert.equal(all(".uc-peek > div:not([aria-hidden])").length, 1);
+  it("says that nothing is left, and that there is nothing to show", () => {
+    render(<TileFace content={{ type: "inbox", messages: [{ id: "a", from: "Maya", subject: "Hi" }] }} size="medium" name="Inbox" />);
+    assert.match(front(), /All caught up/);
+    render(<TileFace content={{ type: "tasks", items: [] }} size="wide" name="Tasks" />);
+    assert.match(front(), /Nothing here/);
+  });
+
+  describe("turning over", () => {
+    const sides = [{ id: "a", body: "Front" }, { id: "b", body: "First back" }, { id: "c", body: "Second back" }];
+    function Wall({ sides, news }: { sides: { id: string; body: string }[]; news?: { id: string; side: string } }) {
+      const wall = useRef<HTMLDivElement>(null);
+      useLiveTiles(wall);
+      return <div ref={wall}><div className="uc-tile"><TileSides size="medium" type="note" sides={sides} news={news} /></div></div>;
+    }
+    const motion = (reduced: boolean) => {
+      Object.assign(globalThis, { matchMedia: () => ({ matches: reduced }) });
+      Object.defineProperty(dom.window.document, "hidden", { configurable: true, value: false });
+    };
+
+    it("shows one back after another, with the front in between", context => {
+      motion(false);
+      context.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+      render(<Wall sides={sides} />);
+      const seen = [front()];
+      for (let second = 0; second < 60; second++) { act(() => context.mock.timers.tick(1_000)); if (front() !== seen.at(-1)) seen.push(front()); }
+      assert.deepEqual(seen.slice(0, 5), ["Front", "First back", "Front", "Second back", "Front"]);
+      assert.equal(all("[aria-hidden]:not([data-back])").length, 0, "the front is read aloud whatever is in view");
+      render(<Wall sides={sides.slice(0, 1)} />);
+      assert.equal(front(), "Front", "a side that is gone leaves the front");
+    });
+
+    it("lets a few tiles of a wall turn at a time, and every one of them in the end", context => {
+      motion(false);
+      context.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+      function Many() {
+        const wall = useRef<HTMLDivElement>(null);
+        useLiveTiles(wall);
+        return <div ref={wall}>{Array.from({ length: 15 }, (_, index) => <div key={index} className="uc-tile"><TileSides size="medium" type="note" sides={sides.slice(0, 2)} /></div>)}</div>;
+      }
+      render(<Many />);
+      const turned = new Set<number>();
+      let most = 0;
+      for (let second = 0; second < 75; second++) {
+        act(() => context.mock.timers.tick(1_000));
+        const backs = all(".uc-tile").flatMap((tile, index) => tile.querySelector("[data-now]")?.textContent === "First back" ? [index] : []);
+        most = Math.max(most, backs.length);
+        for (const index of backs) turned.add(index);
+      }
+      assert.deepEqual([most, turned.size], [3, 15]);
+    });
+
+    it("turns at once to what is new, and not at all for someone who wants less motion", context => {
+      motion(false);
+      context.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+      render(<Wall sides={sides} news={{ id: "1", side: "b" }} />);
+      assert.equal(front(), "Front", "what was there at the start is not new");
+      render(<Wall sides={sides} news={{ id: "2", side: "c" }} />);
+      act(() => context.mock.timers.tick(400));
+      assert.equal(front(), "Second back");
+      motion(true);
+      render(<Wall key="calm" sides={sides} news={{ id: "2", side: "c" }} />);
+      act(() => context.mock.timers.tick(120_000));
+      render(<Wall key="calm" sides={sides} news={{ id: "3", side: "c" }} />);
+      act(() => context.mock.timers.tick(1_000));
+      assert.equal(front(), "Front");
+    });
   });
 
   it("draws text as text", () => {
@@ -120,9 +188,9 @@ describe("tile pages", () => {
     render(<TileView content={example.tasks.example} onView={view => seen.push(view)} />);
     assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["To do 4", "Doing 1", "Done 1"]);
     press("Days");
-    assert.deepEqual(all(".uc-lane h3").map(node => node.textContent?.replace(/ \d+$/, "")), ["Today", "Tomorrow", "Fri", "Sat", "Sun", "Later", "No date", "Done"]);
+    assert.deepEqual(all(".uc-lane h3").map(node => node.textContent?.replace(/ \d+$/, "")), ["No day yet", "23Today", "24Tomorrow", "25Friday", "26Saturday", "27Sunday", "28Monday", "29Tuesday", "Done"]);
     press("List");
-    assert.deepEqual(all(".uc-lane").map(node => node.getAttribute("aria-label")), ["Today", "Tomorrow", "Later", "No date", "Done"], "one list, with what comes first on top");
+    assert.deepEqual(all(".uc-lane").map(node => node.getAttribute("aria-label")), ["Today", "Tomorrow", "Later", "No day yet", "Done"], "one list, with what comes first on top");
     assert.equal(all(".uc-task").length, 6);
     assert.deepEqual(seen, ["days", "list"]);
   });
@@ -138,14 +206,138 @@ describe("tile pages", () => {
     assert.equal(all("[role=checkbox]")[4]?.getAttribute("aria-checked"), "mixed");
   });
 
-  it("moves a card to the lane it is dropped on", () => {
+  describe("dragging a task", () => {
     const changes: string[] = [];
-    render(<TileView content={example.tasks.example} onStatus={(id, status) => changes.push(`${id} ${status}`)} />);
-    const drop = (lane: number, id: string) => { const event = Object.assign(new dom.window.Event("drop", { bubbles: true, cancelable: true }), { dataTransfer: { getData: () => id } }); act(() => { all(".uc-lane")[lane]?.dispatchEvent(event); }); };
-    drop(1, "t2");
-    drop(0, "t3"); // already there
-    drop(2, "from another page");
-    assert.deepEqual(changes, ["t2 doing"]);
+    const draw = (view: string) => {
+      changes.length = 0;
+      Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => undefined, getComputedStyle: dom.window.getComputedStyle.bind(dom.window) });
+      render(<TileView key={view} view={view} content={example.tasks.example} onStatus={(id, status) => changes.push(`${id} ${status}`)} onDue={(id, due) => changes.push(`${id} ${due}`)} onPick={() => changes.push("pick")} />);
+    };
+    const lane = (key: string) => all(`[data-lane="${key}"]`)[0];
+    const card = (id: string) => all(`[data-flip="${id}"]`)[0];
+    const point = (node: EventTarget | undefined, type: string, x: number, more: object = {}) => act(() => { node?.dispatchEvent(Object.assign(new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 20, button: 0 }), { pointerType: "mouse", ...more })); });
+    /** The pointer is over this lane from now on. */
+    const over = (key: string) => { dom.window.document.elementFromPoint = () => lane(key) ?? null; };
+    const drag = (id: string, to: string) => {
+      point(card(id)?.querySelector(".uc-task-text") ?? undefined, "pointerdown", 10);
+      over(to);
+      point(dom.window as unknown as EventTarget, "pointermove", 90);
+    };
+    const drop = () => point(dom.window as unknown as EventTarget, "pointerup", 90);
+
+    it("gives it the day or the state of the lane where it is let go", () => {
+      draw("days");
+      drag("t5", "2026-12-26");
+      assert.ok(lane("2026-12-26")?.hasAttribute("data-over") && card("t5")?.hasAttribute("data-leaving"));
+      assert.equal(all(".uc-carried").length, 1, "a copy follows the pointer");
+      assert.deepEqual(changes, [], "nothing changes before it is let go");
+      drop();
+      act(() => card("t5")?.querySelector<HTMLElement>("button.uc-task-text")?.click());
+      assert.deepEqual(changes, ["t5 2026-12-26"], "letting go is not a click");
+      assert.equal(all(".uc-carried").length, 0);
+      drag("t2", "none"); drop();
+      drag("t1", "done"); drop();
+      assert.deepEqual(changes, ["t5 2026-12-26", "t2 null", "t1 done"]);
+      draw("board");
+      drag("t2", "doing"); drop();
+      assert.deepEqual(changes, ["t2 doing"]);
+    });
+
+    it("leaves it alone where it can't go, and on Escape", () => {
+      draw("days");
+      drag("t1", "2026-12-23");
+      assert.equal(all("[data-over]").length, 0, "it is there already");
+      drop();
+      drag("t6", "2026-12-24"); drop();
+      drag("t5", "2026-12-24");
+      act(() => { dom.window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape" })); });
+      drop();
+      assert.deepEqual(changes, [], "a finished task gets no new day");
+      assert.equal(all(".uc-carried").length, 0);
+    });
+
+    it("waits for a finger to rest", context => {
+      context.mock.timers.enable({ apis: ["setTimeout"] });
+      draw("days");
+      const text = card("t5")?.querySelector(".uc-task-text") ?? undefined, touch = { pointerType: "touch" };
+      over("2026-12-24");
+      point(text, "pointerdown", 10, touch);
+      point(dom.window as unknown as EventTarget, "pointermove", 60);
+      act(() => context.mock.timers.tick(500));
+      drop();
+      assert.deepEqual(changes, [], "that was a scroll");
+      point(text, "pointerdown", 10, touch);
+      act(() => context.mock.timers.tick(500));
+      drop();
+      assert.deepEqual(changes, ["t5 2026-12-24"]);
+    });
+
+    it("moves with Alt and the arrows, and says where to", () => {
+      draw("days");
+      const key = (id: string, name: string, altKey = true) => act(() => { card(id)?.querySelector(".uc-task-text")?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: name, altKey, bubbles: true, cancelable: true })); });
+      key("t5", "ArrowRight", false);
+      key("t5", "ArrowRight");
+      key("t1", "ArrowRight");
+      key("t2", "ArrowLeft");
+      assert.deepEqual(changes, ["t5 2026-12-23", "t1 2026-12-24", "t2 2026-12-23"]);
+      assert.match(all("[aria-live]").map(node => node.textContent).join(" "), /Approve the sensor order: Today/);
+    });
+  });
+
+  it("asks for the day of a task, by name or in a month", () => {
+    const changes: string[] = [];
+    render(<TileView view="list" content={example.tasks.example} onDue={(id, due) => changes.push(`${id} ${due}`)} />);
+    assert.deepEqual(all(".uc-due").map(node => node.textContent), ["Today", "Tomorrow", "Tomorrow", "Mon", "Choose a day", "21 Dec"]);
+    press("Day for Ask about trams");
+    assert.equal(all("[role=dialog]")[0]?.getAttribute("aria-label"), "Day for Ask about trams");
+    assert.equal(all(".uc-usual").length, 3, "there is no day to take off yet");
+    press("Next week");
+    press("Day for Draft the board pack");
+    press("No day");
+    press("Day for Approve");
+    act(() => all(".uc-picker-month button")[1]?.click());
+    press("Friday 15 January");
+    press("Day for Approve");
+    act(() => { dom.window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape" })); });
+    assert.equal(all("[role=dialog]").length, 0);
+    assert.deepEqual(changes, ["t5 2026-12-28", "t4 null", "t2 2027-01-15"]);
+  });
+
+  it("writes a task in the lane of its day, and keeps the words when it can't be saved", async () => {
+    const added: unknown[] = [];
+    let saved = true;
+    render(<TileView view="days" content={example.tasks.example} onAdd={async (title, due) => { added.push([title, due]); return saved; }} />);
+    const field = () => all<HTMLInputElement>(".uc-add-here input")[0];
+    const write = async (words: string) => {
+      const input = field();
+      assert.ok(input && dom.window.document.activeElement === input, "the field is ready to type in");
+      input.value = words;
+      await act(async () => { input.form?.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+    };
+    press("Add a task: Friday");
+    await write(" Buy stamps ");
+    assert.equal(field()?.value, "", "it is ready for the next one");
+    saved = false;
+    await write("Call Ana");
+    assert.equal(field()?.value, "Call Ana");
+    act(() => { field()?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    assert.equal(field(), undefined);
+    press("Add a task: No day yet");
+    await write("Someday");
+    await write("  ");
+    assert.deepEqual(added, [["Buy stamps", "2026-12-25"], ["Call Ana", "2026-12-25"], ["Someday", undefined]]);
+  });
+
+  it("chooses a day in a field", () => {
+    const days: unknown[] = [];
+    render(<TileDayField name="the new task" onChoose={due => days.push(due)} />);
+    press("Day for the new task: No day");
+    press("Tomorrow");
+    assert.equal(all("[role=dialog]").length, 0);
+    render(<TileDayField name="the new task" due="2026-12-24" onChoose={due => days.push(due)} />);
+    press("Day for the new task: Tomorrow");
+    press("No day");
+    assert.deepEqual(days, ["2026-12-24", null]);
   });
 
   it("filters an inbox, opens a message and comes back to it", () => {
@@ -303,8 +495,8 @@ describe("tile pages", () => {
       const views: string[] = [], opened: string[] = [];
       const items = [{ id: "a", title: "Late", status: "todo" as const, due: "2026-12-20", group: "Home" }, { id: "b", title: "Now", status: "todo" as const, due: "2026-12-23" }, { id: "c", title: "Soon", status: "doing" as const, due: "2026-12-30" }, { id: "d", title: "Some time", status: "todo" as const }, { id: "e", title: "Over", status: "done" as const }];
       render(<TileView key="tasks" content={{ type: "tasks", items }} onView={view => views.push(view)} onPick={() => assert.fail("a tap opens the task at once")} onOpen={id => opened.push(id)} />);
-      assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["Overdue 1", "Today 1", "Later 1", "No date 1", "Done 1"]);
-      assert.match(text(), /Overdue · .*Home/);
+      assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["Overdue 1", "Today 1", "Later 1", "No day yet 1", "Done 1"]);
+      assert.match(text(), /LateHome20 Dec/, "its section says that it is overdue");
       act(() => { for (const type of ["pointerdown", "click"]) all(".uc-task-text")[1]?.dispatchEvent(Object.assign(new dom.window.MouseEvent(type, { bubbles: true }), { pointerType: "touch" })); });
       assert.deepEqual([opened, views], [["b"], []]);
       press("Board");

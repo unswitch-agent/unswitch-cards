@@ -1,15 +1,14 @@
-import { type CSSProperties, type ReactNode, useRef, useState } from "react";
-import { addDays, at, dayKey, eventsOn, isDay, tasksInOrder, upcoming } from "../../tiles/time.js";
-import { TASK_STATUSES, type CalendarEvent, type InboxMessage, type TaskItem, type TaskStatus, type TileContent, type TileContentMap } from "../../tiles/types.js";
+import { type ReactNode, useRef, useState } from "react";
+import { at, eventsOn, isDay, tasksInOrder, upcoming } from "../../tiles/time.js";
+import type { CalendarEvent, InboxMessage, TaskStatus, TileContent, TileContentMap } from "../../tiles/types.js";
 import { CalendarView } from "./calendar.js";
-import { Bar, Big, Change, Check } from "./face.js";
-import { useFinger } from "./finger.js";
+import { Bar, Big, Change, Check } from "./blocks.js";
 import { useTileHost } from "./host.js";
 import { InboxView } from "./inbox.js";
-import { Icon, plot, Spark, Ticks, Wave } from "./marks.js";
-import { useFlip } from "./motion.js";
+import { plot, Spark, Ticks, Wave } from "./marks.js";
 import type { NewTime } from "./moving.js";
-import { type Actions, Choices } from "./parts.js";
+import type { Actions } from "./parts.js";
+import { Task, TasksView } from "./tasks.js";
 import { useNarrow } from "./width.js";
 
 export interface TileViewProps extends Actions {
@@ -19,6 +18,10 @@ export interface TileViewProps extends Actions {
   onView?: (view: string) => void;
   /** Ticks a row or moves a task. Without it, the page is only for reading. */
   onStatus?: (id: string, status: TaskStatus) => void;
+  /** Gives a task a day, such as 2026-12-31, or takes it away with null. With it, tasks can be dragged to a day. */
+  onDue?: (id: string, due: string | null) => void;
+  /** Saves a new task, on the day it was written in. Answer false when it could not be saved, and the words stay in the field. */
+  onAdd?: (title: string, due?: string) => unknown;
   /** The messages with a tick. With `onChosen`, every message gets a box, and Shift ticks all in between. */
   chosen?: readonly string[];
   onChosen?: (ids: string[]) => void;
@@ -46,92 +49,6 @@ export interface TileViewProps extends Actions {
   onRange?: (from: Date, to: Date) => void;
   /** The real file or recording, drawn by the app that keeps it. */
   children?: ReactNode;
-}
-
-const TASK_VIEWS = ["list", "board", "days"] as const;
-type TaskViewName = (typeof TASK_VIEWS)[number];
-
-type TaskProps = Pick<TileViewProps, "onStatus" | "onOpen">;
-
-function Task({ item, onStatus, onOpen, onPick, picked, drag }: Pick<TaskProps, "onStatus"> & { item: TaskItem; onOpen?: (id: string, tapped?: true) => void; onPick?: () => void; picked?: boolean; drag: boolean }) {
-  const { finger, ...presses } = useFinger();
-  const { strings, day, daysAway } = useTileHost();
-  const late = item.due && item.status !== "done" && daysAway(at(item.due)) < 0;
-  const detail = [late ? strings.overdue : undefined, item.due && day(at(item.due)), item.who, item.group].filter(Boolean).join(" · ");
-  const text = <><bdi>{item.title}</bdi>{detail && <small data-late={late || undefined}>{detail}</small>}</>;
-  return (
-    <li className="uc-task" data-flip={item.id} data-status={item.status} data-picked={picked || undefined} draggable={drag || undefined}
-      onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); }}>
-      {onStatus
-        ? <button type="button" role="checkbox" aria-checked={item.status === "done" ? true : item.status === "doing" ? "mixed" : false} aria-label={item.title} onClick={() => onStatus(item.id, item.status === "done" ? "todo" : "done")}><Check status={item.status} /></button>
-        : <span className="uc-task-box"><Check status={item.status} /></span>}
-      {onPick
-        ? <button type="button" className="uc-task-text" aria-pressed={picked} {...presses} onClick={event => { if (finger.current && onOpen) onOpen(item.id, true); else if (event.detail < 2) onPick(); }} onDoubleClick={() => { if (!finger.current) onOpen?.(item.id); }}>{text}</button>
-        : <span className="uc-task-text">{text}</span>}
-      {onOpen && <button type="button" className="uc-step uc-details" aria-label={strings.details.replace("{name}", item.title)} onClick={() => onOpen(item.id)}><Icon name="open" /></button>}
-      {onStatus && (
-        <select aria-label={strings.statusOf.replace("{name}", item.title)} value={item.status} onChange={event => { const next = TASK_STATUSES.find(status => status === event.target.value); if (next) onStatus(item.id, next); }}>
-          {TASK_STATUSES.map(status => <option key={status} value={status}>{strings[status]}</option>)}
-        </select>
-      )}
-    </li>
-  );
-}
-
-/** The same tasks as one list by date, a board or days. Each card slides to its place when the layout changes. */
-export function TasksView({ items, view: wanted, onView, onStatus, tools, onPick, onOpen }: { items: TaskItem[]; view?: string; onView?: (view: string) => void } & TaskProps & Actions) {
-  const { now, strings, day, daysAway } = useTileHost();
-  const [own, setOwn] = useState<TaskViewName>();
-  const [over, setOver] = useState<string>();
-  const [picked, setPicked] = useState<string>();
-  const pick = (id: string | undefined) => { setPicked(id); onPick?.(id); };
-  const root = useRef<HTMLDivElement>(null);
-  // A board needs room for its columns. Where there is none, the tasks start as one list.
-  const narrow = useNarrow(root, 34);
-  const view = TASK_VIEWS.find(name => name === wanted) ?? own ?? (narrow ? "list" : "board");
-  useFlip(root, `${view} ${items.map(item => `${item.id}:${item.status}`).join(" ")}`);
-  const sorted = tasksInOrder(items);
-  const lanes: { key: string; name: string; status?: TaskStatus; items: TaskItem[] }[] = view === "board"
-    ? TASK_STATUSES.map(status => ({ key: status, name: strings[status], status, items: sorted.filter(item => item.status === status) }))
-    : (() => {
-      const open = sorted.filter(item => item.status !== "done");
-      const away = (item: TaskItem) => item.due ? daysAway(at(item.due)) : undefined;
-      // Days show the next five even when they are free. A list only has what there is.
-      const ahead = view === "days" ? 5 : 2;
-      const days = Array.from({ length: ahead }, (_, index) => addDays(now, index)).map((date, index) => ({ key: dayKey(date), name: day(date), items: open.filter(item => away(item) === index) }));
-      return [
-        { key: "late", name: strings.overdue, items: open.filter(item => (away(item) ?? 0) < 0) },
-        ...days,
-        { key: "later", name: strings.later, items: open.filter(item => (away(item) ?? 0) >= ahead) },
-        { key: "none", name: strings.noDate, items: open.filter(item => !item.due) },
-        { key: "done", name: strings.done, items: sorted.filter(item => item.status === "done") },
-      ].filter((lane, index) => lane.items.length || view === "days" && index > 0 && index < 6);
-    })();
-  return (
-    <div ref={root} onKeyDown={event => { if (event.key === "Escape" && picked) pick(undefined); }}>
-      <div className="uc-tools"><Choices label={strings.showAs} value={view} options={TASK_VIEWS.map(name => ({ value: name, label: strings[name] }))} onChange={next => { setOwn(next); onView?.(next); }} />{tools}</div>
-      <div className="uc-lanes" data-view={view} style={{ "--uc-lanes": lanes.length } as CSSProperties}>
-        {lanes.map(({ key, name, status, items: rows }) => {
-          const drop = status && onStatus ? {
-            onDragOver: (event: React.DragEvent) => { event.preventDefault(); setOver(key); },
-            onDragLeave: (event: React.DragEvent) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver(undefined); },
-            onDrop: (event: React.DragEvent) => {
-              event.preventDefault();
-              setOver(undefined);
-              const id = event.dataTransfer.getData("text/plain");
-              if (items.some(item => item.id === id && item.status !== status)) onStatus(id, status);
-            },
-          } : {};
-          return (
-            <section key={key} className="uc-lane" aria-label={name} data-over={over === key || undefined} {...drop}>
-              {(view !== "list" || key !== "none" || lanes[0]?.key !== "none") && <h3>{name} <span>{rows.length}</span></h3>}
-              <ul>{rows.map(item => <Task key={item.id} item={item} onStatus={onStatus} onOpen={onOpen && ((id, tapped) => { if (!tapped) pick(id); onOpen(id); })} onPick={onPick && (() => pick(picked === item.id ? undefined : item.id))} picked={picked === item.id} drag={view === "board" && !!onStatus} />)}</ul>
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  );
 }
 
 function ListView({ content: { items }, onStatus }: { content: TileContentMap["list"]; onStatus?: TileViewProps["onStatus"] }) {
@@ -214,16 +131,16 @@ function TodayView({ content: { headline, text, events, tasks }, onStatus }: { c
       {text && <p className="uc-prose">{text}</p>}
       <div className="uc-columns">
         {on.length > 0 && <section><h3>{strings.today}</h3><ul className="uc-listing">{on.map(event => <li key={event.id}><span className="uc-when">{[eventsOn([event], now).length ? undefined : day(at(event.start)), isDay(event.start) ? strings.allDay : clock(event.start)].filter(Boolean).join(" ")}</span><span className="uc-task-text"><bdi>{event.title}</bdi>{event.place && <small>{event.place}</small>}</span></li>)}</ul></section>}
-        {tasks && tasks.length > 0 && <section><h3>{strings.todo}</h3><ul>{tasksInOrder(tasks).map(item => <Task key={item.id} item={item} onStatus={onStatus} drag={false} />)}</ul></section>}
+        {tasks && tasks.length > 0 && <section><h3>{strings.todo}</h3><ul>{tasksInOrder(tasks).map(item => <Task key={item.id} item={item} onStatus={onStatus} />)}</ul></section>}
       </div>
     </div>
   );
 }
 
-function View({ content, view, onView, onStatus, chosen, onChosen, chosenActions, quickActions, open, messageBy, messageActions, messageBody, eventActions, onCreate, movable, onMove, onRange, children, ...actions }: TileViewProps) {
+function View({ content, view, onView, onStatus, onDue, onAdd, chosen, onChosen, chosenActions, quickActions, open, messageBy, messageActions, messageBody, eventActions, onCreate, movable, onMove, onRange, children, ...actions }: TileViewProps) {
   const { strings } = useTileHost();
   switch (content.type) {
-    case "tasks": return content.items.length ? <TasksView items={content.items} view={view} onView={onView} onStatus={onStatus} {...actions} /> : <p className="uc-none">{strings.empty}</p>;
+    case "tasks": return content.items.length ? <TasksView items={content.items} view={view} onView={onView} onStatus={onStatus} onDue={onDue} onAdd={onAdd} {...actions} /> : <p className="uc-none">{strings.empty}</p>;
     case "list": return content.items.length ? <ListView content={content} onStatus={onStatus} /> : <p className="uc-none">{strings.empty}</p>;
     case "inbox": return <InboxView content={content} open={open} messageBy={messageBy} messageActions={messageActions} messageBody={messageBody} chosen={chosen} onChosen={onChosen} chosenActions={chosenActions} quickActions={quickActions} {...actions} />;
     case "calendar": return <CalendarView content={content} view={view} onView={onView} eventActions={eventActions} onCreate={onCreate} movable={movable} onMove={onMove} onRange={onRange} {...actions} />;
