@@ -27,9 +27,26 @@ export interface ListItem {
   done?: boolean;
 }
 
+/** Some words and how they look. */
+export interface TextRun {
+  text: string;
+  bold?: true;
+  italic?: true;
+  underline?: true;
+  strike?: true;
+  code?: true;
+  /** Marked with a highlighter. */
+  mark?: true;
+  /** A CSS color. It is drawn lighter or darker where it would be hard to read. */
+  color?: string;
+}
+
 export interface TaskItem {
   id: string;
+  /** Plain words. Everything that is read aloud or searched uses these. */
   title: string;
+  /** The same words in parts, when some of them look different. They only count while they say exactly what `title` says. */
+  runs?: TextRun[];
   status: TaskStatus;
   /** A day, as 2026-12-24. */
   due?: string;

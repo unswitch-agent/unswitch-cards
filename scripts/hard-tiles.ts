@@ -1,7 +1,7 @@
 // Content that is valid and hard to draw. The browser check draws all of it at every size, so a tile never breaks on what an assistant sends.
 import { TILE_CATALOG } from "../src/tiles/registry.js";
 import { validateTile } from "../src/tiles/schemas.js";
-import { TILE_TYPES, type TileContent, type TileType } from "../src/tiles/types.js";
+import { TASK_STATUSES, type TextRun, TILE_TYPES, type TileContent, type TileType } from "../src/tiles/types.js";
 
 const LONG = "A very long title that goes on and on because whoever wrote it did not think about how little room there is on a tile";
 const SOLID = "Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
@@ -85,7 +85,12 @@ export const STATUS = "The last update didn’t finish";
 export const NAMES = { plain: "Sleep Performance", long: "Sleep performance and recovery compared with the previous two weeks", solid: SOLID.slice(0, 80), status: "Sleep Performance" } as const;
 
 export interface HardTile { type: TileType; sample: string; content: TileContent }
+/** Words with a look come from a host and never from an assistant, so they are not checked like the others. */
+const LOOKS: Omit<TextRun, "text">[] = [{ bold: true }, { italic: true, color: "yellow" }, { code: true }, { mark: true, color: "#000080" }, { underline: true, color: "black" }, { strike: true, bold: true }];
+const styled = LOOKS.flatMap((look, index): TextRun[] => [{ text: index % 2 ? LONG.slice(0, 40) : SOLID.slice(0, 60), ...look }, { text: " and " }]);
+
 export const HARD_TILES: readonly HardTile[] = TILE_TYPES.flatMap(type => [
+  ...(type === "tasks" ? [{ type, sample: "styled", content: { type, items: TASK_STATUSES.map(status => ({ id: status, status, due: "2026-12-20", title: styled.map(run => run.text).join(""), runs: styled })) } }] : []),
   { type, sample: "example", content: TILE_CATALOG[type].example },
   ...Object.entries(HARD[type] ?? {}).map(([sample, fields]) => ({ type, sample, content: validateTile({ type, ...fields }) })),
 ]);
