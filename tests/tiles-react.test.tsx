@@ -254,6 +254,19 @@ describe("tile pages", () => {
     assert.deepEqual(seen, ["days", "list"]);
   });
 
+  it("keeps the look a task's words were written in, as long as they are the same words", () => {
+    const runs = [{ text: "Ana", bold: true, italic: true }, { text: ": sign " }, { text: "a <b>", code: true }, { text: " " }, { text: "today", underline: true, color: "red", mark: true }, { text: "!", strike: true }] as const;
+    const item = { id: "a", title: "Ana: sign a <b> today!", status: "todo" as const, due: "2026-12-23" };
+    const words = () => all(".uc-task-text bdi")[0]?.innerHTML;
+    for (const view of ["list", "board", "days"]) {
+      render(<TileView view={view} content={{ type: "tasks", items: [{ ...item, runs: [...runs] }] }} onStatus={() => undefined} />);
+      assert.equal(words(), '<strong><em>Ana</em></strong>: sign <code>a &lt;b&gt;</code> <mark><span class="uc-dyed" style="--uc-dye: red;"><u>today</u></span></mark><s>!</s>', view);
+      assert.equal(all("[role=checkbox]")[0]?.getAttribute("aria-label"), item.title, "it is read aloud as plain words");
+    }
+    render(<TileView content={{ type: "tasks", items: [{ ...item, title: "Ana: sign it", runs: [...runs] }] }} />);
+    assert.equal(words(), "Ana: sign it", "the look of other words is left out");
+  });
+
   it("only offers to change tasks when the page can save them", () => {
     render(<TileView content={example.tasks.example} />);
     assert.equal(all("select, [role=checkbox]").length, 0);

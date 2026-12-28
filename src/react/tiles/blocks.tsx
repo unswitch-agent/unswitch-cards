@@ -1,5 +1,5 @@
-import { createContext, type CSSProperties, type ReactNode, useContext } from "react";
-import type { TaskItem, TileFileKind, TileSize } from "../../tiles/types.js";
+import { createContext, type CSSProperties, Fragment, type ReactNode, useContext } from "react";
+import type { TaskItem, TextRun, TileFileKind, TileSize } from "../../tiles/types.js";
 import { FileSketch, Icon, widthOf } from "./marks.js";
 
 /** True on the back of a tile. It isn't read aloud, so the keyboard can't reach what is on it either. */
@@ -28,6 +28,22 @@ export function Change({ change, good }: { change?: string; good?: boolean }) {
 
 export function Bar({ done }: { done: number }) {
   return <span className="uc-bar" aria-hidden><span style={{ width: `${Math.round(done * 100)}%` }} /></span>;
+}
+
+/** The words of a title, with the look they were written in. Without runs that match, they are plain. */
+export function Words({ text, runs }: { text: string; runs?: readonly TextRun[] }): ReactNode {
+  if (!runs || runs.map(run => run.text).join("") !== text) return text;
+  return runs.map(({ text: words, bold, italic, underline, strike, code, mark, color }, index) => {
+    let drawn: ReactNode = words;
+    if (code) drawn = <code>{drawn}</code>;
+    if (strike) drawn = <s>{drawn}</s>;
+    if (underline) drawn = <u>{drawn}</u>;
+    if (italic) drawn = <em>{drawn}</em>;
+    if (bold) drawn = <strong>{drawn}</strong>;
+    if (color) drawn = <span className="uc-dyed" style={{ "--uc-dye": color } as CSSProperties}>{drawn}</span>;
+    if (mark) drawn = <mark>{drawn}</mark>;
+    return <Fragment key={index}>{drawn}</Fragment>;
+  });
 }
 
 export function Check({ status }: { status: TaskItem["status"] }) {

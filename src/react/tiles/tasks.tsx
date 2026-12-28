@@ -1,7 +1,7 @@
 import { type FormEvent, type HTMLAttributes, useEffect, useRef, useState } from "react";
 import { addDays, at, dayKey, tasksInOrder } from "../../tiles/time.js";
 import { TASK_STATUSES, type TaskItem, type TaskStatus } from "../../tiles/types.js";
-import { Check } from "./blocks.js";
+import { Check, Words } from "./blocks.js";
 import { useCarrying } from "./carrying.js";
 import { DayPicker } from "./day-picker.js";
 import { useFinger } from "./finger.js";
@@ -46,7 +46,7 @@ export function Task({ item, onStatus, onOpen, onPick, onDay, picked, dayless, i
   const since = due && late && date(due, { day: "numeric", month: "short" });
   const when = since ? inLate ? since : `${strings.overdue} · ${since}` : due && day(due);
   const detail = [item.who, item.group].filter(Boolean).join(" · ");
-  const text = <><bdi>{item.title}</bdi>{detail && <small>{detail}</small>}</>;
+  const text = <><bdi><Words text={item.title} runs={item.runs} /></bdi>{detail && <small>{detail}</small>}</>;
   const tone = late ? "late" : due && item.status !== "done" && daysAway(due) === 0 ? "today" : undefined;
   return (
     <li className="uc-task" data-flip={item.id} data-status={item.status} data-picked={picked || undefined} data-leaving={leaving || undefined} data-dayless={dayless || undefined} {...grip}>

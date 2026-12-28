@@ -13,6 +13,10 @@
   --uc-t-accent: #185ccc;
   --uc-t-hot: #b8341c;
   --uc-t-good: #09704f;
+  /* How dark and how light a color of someone's own may be on paper, from 0 to 1. */
+  --uc-t-dye-from: 0;
+  --uc-t-dye-to: 0.52;
+  --uc-t-marker: #ffeea8;
   --uc-t-fill-accent: #185ccc;
   --uc-t-fill-deep: #10213c;
   --uc-t-fill-hot: #c2381f;
@@ -30,6 +34,9 @@
   --uc-t-accent: #6ea2ff;
   --uc-t-hot: #ff9a83;
   --uc-t-good: #58d0a4;
+  --uc-t-dye-from: 0.74;
+  --uc-t-dye-to: 1;
+  --uc-t-marker: #463e10;
   --uc-t-fill-deep: #1d2b49;
   --uc-t-shade: #000;
   --uc-t-fill-tint: #1c3a72;
@@ -446,6 +453,13 @@ button.uc-play:focus-visible { outline: 2px solid var(--uc-on); outline-offset: 
 .uc-task-text { min-width: 0; flex: 1; font-size: 1.0625rem; letter-spacing: -0.01em; line-height: 1.35; overflow-wrap: anywhere; }
 button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--uc-t-radius); }
 .uc-task-text small { display: block; margin-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; letter-spacing: 0; }
+/* Words keep the look they were written in. Their own color keeps its hue, and is only as light or dark as can be read here. */
+.uc-task-text strong { font-weight: 650; }
+.uc-task-text u { text-underline-offset: 0.15em; }
+.uc-task-text code { border-radius: 0.1875rem; padding: 0.0625rem 0.25rem; background: color-mix(in oklab, var(--uc-t-ink) 8%, transparent); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.875em; letter-spacing: 0; box-decoration-break: clone; }
+.uc-task-text mark { background: var(--uc-t-marker); color: inherit; }
+.uc-dyed { color: oklch(from var(--uc-dye) clamp(var(--uc-t-dye-from), l, var(--uc-t-dye-to)) c h / 1); }
+.uc-task[data-status="done"] :is(.uc-dyed, mark) { background: none; color: inherit; }
 .uc-task[data-picked] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
 .uc-listing .uc-row-value { font-size: 1rem; }
 :is(.uc-task, .uc-listing li) > [role="checkbox"], .uc-task-box { display: grid !important; width: 2.75rem; height: 2.75rem; flex-shrink: 0; place-items: center; margin: -0.375rem 0 -0.375rem -0.75rem; }
