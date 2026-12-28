@@ -1,12 +1,12 @@
-import { type FormEvent, type HTMLAttributes, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type HTMLAttributes, useEffect, useRef, useState } from "react";
 import { addDays, at, dayKey, tasksInOrder } from "../../tiles/time.js";
-import { TASK_STATUSES, type TaskItem, type TaskStatus } from "../../tiles/types.js";
+import { TASK_STATUSES, type TaskItem, type TaskStatus, type TextRun } from "../../tiles/types.js";
 import { Check, Words } from "./blocks.js";
 import { useCarrying } from "./carrying.js";
 import { DayPicker } from "./day-picker.js";
 import { useFinger } from "./finger.js";
 import { useTileHost } from "./host.js";
-import { Icon } from "./marks.js";
+import { Icon, shade, widthOf } from "./marks.js";
 import { useFlip } from "./motion.js";
 import { type Actions, Choices } from "./parts.js";
 import { useNarrow } from "./width.js";
@@ -23,6 +23,31 @@ export interface TaskChanges {
   onAdd?: (title: string, due?: string) => unknown;
 }
 
+const LABEL = /^\s*\[(?=[^[\]]*\p{L})([^[\]]{2,40})\]\s+(?=\S)/u;
+/** “[Bank] Send the form” is about the bank. The label gets a color of its own, and the rest is the name of the task. */
+function labelled({ title, runs }: Pick<TaskItem, "title" | "runs">): { label?: string; color?: string; title: string; runs?: TextRun[] } {
+  const [start = "", label] = LABEL.exec(title) ?? [];
+  if (!label) return { title, runs };
+  let left = start.length, color: string | undefined;
+  const rest = runs?.flatMap(run => {
+    if (left > 0) color ??= run.color;
+    const text = run.text.slice(left);
+    left = Math.max(0, left - run.text.length);
+    return text ? [{ ...run, text }] : [];
+  });
+  return { label: label.trim(), color, title: title.slice(start.length), runs: rest };
+}
+
+/** Two labels only share a color when there are more labels than colors. */
+function labelShades(items: readonly TaskItem[]) {
+  const shades = new Map<string, number>(), labels = new Set(items.flatMap(item => labelled(item).label ?? []));
+  for (const label of [...labels].sort()) {
+    const own = shade(label), taken = new Set(shades.values());
+    shades.set(label, [0, 1, 2, 3, 4].map(step => (own + step) % 5).find(free => !taken.has(free)) ?? own);
+  }
+  return shades;
+}
+
 interface TaskProps {
   item: TaskItem;
   onStatus?: TaskChanges["onStatus"];
@@ -33,23 +58,33 @@ interface TaskProps {
   picked?: boolean;
   /** In a lane with the name of its day, the card doesn't repeat it. */
   dayless?: boolean;
+  /** In a list, everything has its own column. */
+  listed?: boolean;
+  /** The color of each label, from 0 to 4. */
+  shades?: ReadonlyMap<string, number>;
+  /** Where all tasks of the lane come from. The lane says it once. */
+  from?: string;
   /** In a lane that says it is overdue, the card only says since when. */
   inLate?: boolean;
   leaving?: boolean;
   grip?: HTMLAttributes<HTMLLIElement>;
 }
 
-export function Task({ item, onStatus, onOpen, onPick, onDay, picked, dayless, inLate, leaving, grip }: TaskProps) {
+export function Task({ item, onStatus, onOpen, onPick, onDay, picked, dayless, listed, shades, from, inLate, leaving, grip }: TaskProps) {
   const { finger, ...presses } = useFinger();
   const { strings, day, daysAway, date } = useTileHost();
   const due = item.due ? at(item.due) : undefined, late = !!due && item.status !== "done" && daysAway(due) < 0;
   const since = due && late && date(due, { day: "numeric", month: "short" });
   const when = since ? inLate ? since : `${strings.overdue} · ${since}` : due && day(due);
-  const detail = [item.who, item.group].filter(Boolean).join(" · ");
-  const text = <><bdi><Words text={item.title} runs={item.runs} /></bdi>{detail && <small>{detail}</small>}</>;
+  const detail = [item.who, item.group !== from && item.group].filter(Boolean).join(" · ");
+  const { label, color, title, runs } = labelled(item);
+  const text = <>
+    {label && <><span className="uc-label" data-shade={shades?.get(label) ?? shade(label)} style={color ? { "--uc-hue": color } as CSSProperties : undefined}><bdi>{label}</bdi></span> </>}
+    <bdi className="uc-task-name"><Words text={title} runs={runs} /></bdi>{detail && <small>{detail}</small>}
+  </>;
   const tone = late ? "late" : due && item.status !== "done" && daysAway(due) === 0 ? "today" : undefined;
   return (
-    <li className="uc-task" data-flip={item.id} data-status={item.status} data-picked={picked || undefined} data-leaving={leaving || undefined} data-dayless={dayless || undefined} {...grip}>
+    <li className="uc-task" data-flip={item.id} data-status={item.status} data-picked={picked || undefined} data-leaving={leaving || undefined} data-dayless={dayless && !listed || undefined} data-labelled={label ? "" : undefined} {...grip}>
       {onStatus
         ? <button type="button" role="checkbox" aria-checked={item.status === "done" ? true : item.status === "doing" ? "mixed" : false} aria-label={item.title} onClick={() => onStatus(item.id, item.status === "done" ? "todo" : "done")}><Check status={item.status} /></button>
         : <span className="uc-task-box"><Check status={item.status} /></span>}
@@ -172,23 +207,28 @@ export function TasksView({ items, view: wanted, onView, onStatus, onDue, onAdd,
   });
 
   const asked = asking && items.find(item => item.id === asking.id);
+  // As wide as the longest label, up to a point, so that every name in a list begins at the same place.
+  const shades = labelShades(items), widest = Math.min(9, Math.max(0, ...[...shades.keys()].map(label => widthOf(label) * 0.8125 + 1.125)));
   return (
     <div ref={root} onKeyDown={event => { if (event.key === "Escape" && picked) pick(undefined); }}>
       <div className="uc-tools"><Choices label={strings.showAs} value={view} options={TASK_VIEWS.map(name => ({ value: name, label: strings[name] }))} onChange={next => { setOwn(next); onView?.(next); }} />{tools}</div>
       <p className="uc-hidden" aria-live="polite">{said}</p>
-      <div className="uc-lanes" data-view={view} data-carrying={carried ? "" : undefined}>
-        {lanes.map(({ key, name, date: on, due, items: rows }) => (
-          <section key={key} className="uc-lane" aria-label={on && view === "days" ? date(on, { weekday: "long", day: "numeric", month: "long" }) : name} data-lane={key} data-day={on && view === "days" ? on.getDay() : undefined} data-today={on && dayKey(on) === dayKey(now) || undefined} data-over={carried?.over === key || undefined}>
-            {(view !== "list" || key !== "none" || lanes[0]?.key !== "none") && <h3>{on && view === "days" && <b aria-hidden>{on.getDate()}</b>}{name} <span>{rows.length}</span></h3>}
+      <div className="uc-lanes" data-view={view} data-labels={widest ? "" : undefined} data-carrying={carried ? "" : undefined} style={{ "--uc-label": `${widest.toFixed(2)}rem` } as CSSProperties}>
+        {lanes.map(({ key, name, date: on, due, items: rows }) => {
+          const list = view === "list", today = on && dayKey(on) === dayKey(now) || undefined;
+          const source = list && rows.every(item => item.group === rows[0]?.group) ? rows[0]?.group : undefined;
+          const heading = <h3>{on && view === "days" && <b aria-hidden>{on.getDate()}</b>}{name} <span>{rows.length}</span></h3>;
+          return <section key={key} className="uc-lane" aria-label={on && view === "days" ? date(on, { weekday: "long", day: "numeric", month: "long" }) : name} data-lane={key} data-day={on && view === "days" ? on.getDay() : undefined} data-today={today} data-over={carried?.over === key || undefined}>
+            {list ? <div className="uc-lane-head" data-tone={key === "late" ? "late" : today && "today"}>{heading}{source && <p><bdi>{source}</bdi></p>}</div> : heading}
             <ul>{rows.map(item => (
-              <Task key={item.id} item={item} onStatus={onStatus} picked={picked === item.id} leaving={carried?.id === item.id} dayless={view === "days" && due !== undefined} inLate={key === "late"}
+              <Task key={item.id} item={item} onStatus={onStatus} picked={picked === item.id} leaving={carried?.id === item.id} dayless={due !== undefined} listed={list} shades={shades} from={source} inLate={key === "late"}
                 onOpen={onOpen && ((id, tapped) => { if (!tapped) pick(id); onOpen(id); })} onPick={onPick && (() => pick(picked === item.id ? undefined : item.id))}
                 onDay={onDue && (by => setAsking(asking?.id === item.id ? undefined : { id: item.id, by }))}
                 grip={view === "board" ? onStatus && grip(item.id, key) : (onDue || onStatus) && grip(item.id, key)} />
             ))}</ul>
             {onAdd && view === "days" && (on || key === "none") && <AddHere name={name} due={due ?? undefined} onAdd={onAdd} />}
-          </section>
-        ))}
+          </section>;
+        })}
       </div>
       {asking && asked && onDue && <DayPicker name={asked.title} due={asked.due} by={asking.by} onClose={() => setAsking(undefined)} onChoose={next => { setAsking(undefined); if (next !== (asked.due?.slice(0, 10) ?? null)) onDue(asked.id, next); }} />}
     </div>

@@ -257,7 +257,7 @@ describe("tile pages", () => {
   it("keeps the look a task's words were written in, as long as they are the same words", () => {
     const runs = [{ text: "Ana", bold: true, italic: true }, { text: ": sign " }, { text: "a <b>", code: true }, { text: " " }, { text: "today", underline: true, color: "red", mark: true }, { text: "!", strike: true }] as const;
     const item = { id: "a", title: "Ana: sign a <b> today!", status: "todo" as const, due: "2026-12-23" };
-    const words = () => all(".uc-task-text bdi")[0]?.innerHTML;
+    const words = () => all(".uc-task-name")[0]?.innerHTML;
     for (const view of ["list", "board", "days"]) {
       render(<TileView view={view} content={{ type: "tasks", items: [{ ...item, runs: [...runs] }] }} onStatus={() => undefined} />);
       assert.equal(words(), '<strong><em>Ana</em></strong>: sign <code>a &lt;b&gt;</code> <mark><span class="uc-dyed" style="--uc-dye: red;"><u>today</u></span></mark><s>!</s>', view);
@@ -265,6 +265,30 @@ describe("tile pages", () => {
     }
     render(<TileView content={{ type: "tasks", items: [{ ...item, title: "Ana: sign it", runs: [...runs] }] }} />);
     assert.equal(words(), "Ana: sign it", "the look of other words is left out");
+  });
+
+  it("shows what a task belongs to as a label, and says where a whole section comes from once", () => {
+    const items = [
+      { id: "a", title: "[Bank] Send the form", runs: [{ text: "[Ba", bold: true as const, color: "teal" }, { text: "nk] Send " }, { text: "the form", italic: true as const }], group: "Home" },
+      { id: "b", title: "[Studio] Pick a color", group: "Home", who: "Ana" },
+      { id: "c", title: "Read [the plan](notes) [draft]", due: "2026-12-23", group: "Home" },
+      { id: "d", title: "[link](https://example.com) to read", due: "2026-12-23", group: "Work" },
+      { id: "e", title: "[2026]  ", due: "2026-12-24" },
+    ].map(item => ({ ...item, status: "todo" as const }));
+    const parts = () => all(".uc-task").map(task => ["label", "task-name"].map(name => task.querySelector(`.uc-${name}`)?.innerHTML).concat(task.querySelector("small")?.textContent ?? ""));
+    render(<TileView content={{ type: "tasks", items }} onStatus={() => undefined} />);
+    press("List");
+    const labelled = [["<bdi>Bank</bdi>", "Send <em>the form</em>"], ["<bdi>Studio</bdi>", "Pick a color"]];
+    const plain = [[undefined, "Read [the plan](notes) [draft]", "Home"], [undefined, "[link](https://example.com) to read", "Work"], [undefined, "[2026]  ", ""]];
+    assert.deepEqual(parts(), [...plain, [...labelled[0] ?? [], ""], [...labelled[1] ?? [], "Ana"]]);
+    assert.deepEqual(all(".uc-lane-head").map(node => [node.textContent, node.dataset.tone]), [["Today 2", "today"], ["Tomorrow 1", undefined], ["No day yet 2Home", undefined]]);
+    const shades = all(".uc-label").map(node => node.dataset.shade);
+    assert.notEqual(shades[0], shades[1], "two labels have two colors");
+    assert.equal(all(".uc-label")[0]?.getAttribute("style"), "--uc-hue: teal;", "a color of someone's own stays");
+    assert.equal(all("[role=checkbox]")[3]?.getAttribute("aria-label"), "[Bank] Send the form");
+    assert.match(all(".uc-task-text")[3]?.textContent ?? "", /^Bank Send/, "read aloud as two words");
+    press("Board");
+    assert.deepEqual(parts().filter(([label]) => label), [[...labelled[0] ?? [], "Home"], [...labelled[1] ?? [], "Ana · Home"]]);
   });
 
   it("only offers to change tasks when the page can save them", () => {
@@ -448,6 +472,9 @@ describe("tile pages", () => {
     const views: string[] = [];
     render(<TileView content={{ type: "inbox", messages: MAIL }} onView={view => views.push(view)} />);
     assert.deepEqual([listed(), headings()], ["abcde", ["Today 1", "Yesterday 1", "This week 1", "November 1", "November 2025 1"]]);
+    const first = () => all(".uc-inbox-group").flatMap(node => node.dataset.tone ? [node.textContent] : []);
+    assert.deepEqual(first(), ["Today 1"], "what comes first stands out");
+    assert.deepEqual(all(".uc-message .uc-avatar").map(node => [node.textContent, node.getAttribute("aria-hidden")]), ["PR", "AD", "AD", "TM", "CL"].map(letters => [letters, "true"]));
     const sort = (to: string) => { press("Sort by"); press(to); assert.equal(all(".uc-picker").length, 0, "one choice is enough"); };
     sort("Oldest first");
     assert.deepEqual([listed(), headings()[0]], ["edcba", "November 2025 1"]);
@@ -643,7 +670,7 @@ describe("tile pages", () => {
       const items = [{ id: "a", title: "Late", status: "todo" as const, due: "2026-12-20", group: "Home" }, { id: "b", title: "Now", status: "todo" as const, due: "2026-12-23" }, { id: "c", title: "Soon", status: "doing" as const, due: "2026-12-30" }, { id: "d", title: "Some time", status: "todo" as const }, { id: "e", title: "Over", status: "done" as const }];
       render(<TileView key="tasks" content={{ type: "tasks", items }} onView={view => views.push(view)} onPick={() => assert.fail("a tap opens the task at once")} onOpen={id => opened.push(id)} />);
       assert.deepEqual(all(".uc-lane h3").map(node => node.textContent), ["Overdue 1", "Today 1", "Later 1", "No day yet 1", "Done 1"]);
-      assert.match(text(), /LateHome20 Dec/, "its section says that it is overdue");
+      assert.match(text(), /Overdue 1HomeLate20 Dec/, "its section says that it is overdue, and where all of it comes from");
       act(() => { for (const type of ["pointerdown", "click"]) all(".uc-task-text")[1]?.dispatchEvent(Object.assign(new dom.window.MouseEvent(type, { bubbles: true }), { pointerType: "touch" })); });
       assert.deepEqual([opened, views], [["b"], []]);
       press("Board");

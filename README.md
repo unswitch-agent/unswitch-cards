@@ -85,7 +85,7 @@ Squared-segment semicircular goal gauge and hatched vertical comparison columns 
 The package isn't on npm. Install the file attached to a [release](https://github.com/unswitch-agent/unswitch-cards/releases):
 
 ```bash
-npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.5.0/unswitch-cards-0.5.0.tgz zod react react-dom
+npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.6.0/unswitch-cards-0.6.0.tgz zod react react-dom
 ```
 
 Node-only servers validating specs or compiling LLM prompts only need `@unswitch/cards/core` and `zod` (zero React or DOM imports).
@@ -212,6 +212,7 @@ const content = validateTile(fromTheAssistant); // throws with the field that is
 - **Good to read.** `tileAdvice(content)` says what would read badly, such as three figures in the place of one, or bars with different units. Hand it back to an assistant before you save. What is saved is drawn in any case.
 - **Up to date.** Each type says how often it can be brought up to date (`repeats`) and what a new one starts with (`refresh`). `validateRefresh(type, input)` checks what a person chose. The host does the work.
 - **Words keep their look.** A host that knows how a task was written, such as in a Markdown note, adds `runs` to it: the words of `title` in parts, each bold, italic, underlined, struck, marked, as code or in a color. The page draws them, and a color is made light or dark enough to read. `validateTile` drops them, so an assistant writes plain words.
+- **Labels.** A title that begins with a name in brackets, such as `[Bank] Send the form`, shows that name as a label. Each label has a color of its own, up to five.
 - **Tasks have days.** With `onDue`, a task can be dragged to a day, moved there with Alt and an arrow key, or given one in a picker. With `onAdd`, each day takes a new task, and answers whether it was saved. `TileDayField` is the same picker for a form of the host.
 - **One answer.** The front says one thing, in the same corner on every tile. A number counts what is left to do and never how much there is, and it is the same number at every size. A wide or large tile adds a picture of it, such as a week, a board or a chart, before it adds more words.
 - **Always known.** A tile's icon and name stay in the same place on both sides. `TileFace` has the icon of its type, or takes the host's own as `icon`. A small tile has its icon above its name, and one that is too small for its name keeps the icon.
