@@ -64,6 +64,10 @@ export interface InboxMessage {
   at?: string;
   unread?: boolean;
   needsReply?: boolean;
+  /** Marked with a star or a flag. */
+  starred?: boolean;
+  /** How many files came with it, or only that there are some. */
+  files?: number | true;
   /** Why a custom rule kept it, such as Lisbon or Invoice. */
   tag?: string;
 }
@@ -168,10 +172,13 @@ export interface TileStrings {
   board: string;
   back: string;
   calendarView: string;
+  /** Over the days of a list. */
+  date: string;
   /** {name} is replaced. */
   choose: string;
   chooseAll: string;
-  chooseMessage: string;
+  /** {name} is the heading over some of the messages, such as “Today”. */
+  chooseGroup: string;
   /** {count} is replaced. */
   chosen: string;
   /** Beside a task that has no day yet. */
@@ -187,9 +194,15 @@ export interface TileStrings {
   /** Under how many tasks are to be done by today. */
   due: string;
   empty: string;
+  /** {count} is replaced. */
+  files: string;
+  filesFirst: string;
+  /** Over the names of who wrote. */
+  from: string;
   highest: string;
   /** {count} is replaced. */
   inAll: string;
+  lastWeek: string;
   later: string;
   list: string;
   lowest: string;
@@ -197,6 +210,7 @@ export interface TileStrings {
   /** Said while an event is being moved with the keyboard. */
   moveKeys: string;
   needsReply: string;
+  newest: string;
   next: string;
   nextWeek: string;
   /** Takes the day off a task. */
@@ -206,7 +220,9 @@ export interface TileStrings {
   /** In place of how many tasks are due, when there are none. */
   nothingDue: string;
   nothingPlanned: string;
+  notStarred: string;
   numbers: string;
+  oldest: string;
   /** Under how many tasks are still open. */
   open: string;
   /** {done} and {total} are replaced. */
@@ -214,13 +230,26 @@ export interface TileStrings {
   overdue: string;
   pause: string;
   play: string;
+  /** How much of each message a list shows: nothing, a line or a few. */
+  preview: string;
+  previewLong: string;
+  previewOff: string;
+  previewShort: string;
   previous: string;
+  /** Messages that were opened before. */
+  read: string;
   show: string;
   showAs: string;
   select: string;
+  sender: string;
+  /** Over the ways to put a list in order. */
+  sort: string;
+  starred: string;
+  starredFirst: string;
   /** {name} is replaced. */
   statusOf: string;
   stopChoosing: string;
+  subject: string;
   tapToChoose: string;
   thisWeek: string;
   todo: string;
@@ -228,7 +257,11 @@ export interface TileStrings {
   today: string;
   tomorrow: string;
   unread: string;
+  unreadFirst: string;
   week: string;
+  withFiles: string;
+  withoutFiles: string;
+  yesterday: string;
 }
 
 export const DEFAULT_TILE_STRINGS: TileStrings = {
@@ -240,9 +273,10 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   board: "Board",
   back: "Back to the list",
   calendarView: "Calendar view",
+  date: "Date",
   choose: "Choose {name}",
   chooseAll: "Choose all",
-  chooseMessage: "Choose a message",
+  chooseGroup: "Choose all: {name}",
   chosen: "{count} chosen",
   chooseDay: "Choose a day",
   day: "Day",
@@ -253,32 +287,49 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   doing: "Doing",
   due: "Due by today",
   empty: "Nothing here",
+  files: "Files: {count}",
+  filesFirst: "With files first",
+  from: "From",
   highest: "Highest",
   inAll: "{count} in all",
+  lastWeek: "Last week",
   later: "Later",
   list: "List",
   lowest: "Lowest",
   month: "Month",
   moveKeys: "Press Enter to move it here, or Escape to leave it",
   needsReply: "Needs a reply",
+  newest: "Newest first",
   next: "Next",
   nextWeek: "Next week",
   noDay: "No day",
   noDate: "No day yet",
   nothingDue: "Nothing due today",
   nothingPlanned: "Nothing planned",
+  notStarred: "Not starred",
   numbers: "The numbers",
+  oldest: "Oldest first",
   open: "Open",
   ofTotal: "{done} of {total}",
   overdue: "Overdue",
   pause: "Pause",
   play: "Play",
+  preview: "Preview",
+  previewLong: "Long",
+  previewOff: "Off",
+  previewShort: "Short",
   previous: "Previous",
+  read: "Read",
   show: "Show",
   showAs: "Show as",
   select: "Select",
+  sender: "Sender",
+  sort: "Sort by",
+  starred: "Starred",
+  starredFirst: "Starred first",
   statusOf: "Status of {name}",
   stopChoosing: "Stop choosing",
+  subject: "Subject",
   tapToChoose: "Tap the messages you want",
   thisWeek: "This week",
   todo: "To do",
@@ -286,5 +337,9 @@ export const DEFAULT_TILE_STRINGS: TileStrings = {
   today: "Today",
   tomorrow: "Tomorrow",
   unread: "Unread",
+  unreadFirst: "Unread first",
   week: "Week",
+  withFiles: "With files",
+  withoutFiles: "Without files",
+  yesterday: "Yesterday",
 };

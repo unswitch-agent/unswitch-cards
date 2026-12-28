@@ -73,10 +73,10 @@ export const TILE_CATALOG: { readonly [T in TileType]: TileSpec<T> } = {
       medium: "How many need you, and who wrote",
       wide: "How many need you, beside the first three: who and what",
       large: "How many need you, and five messages with what and when",
-      full: "The whole list with filters, beside the message that is open",
+      full: "The whole list with the start of each message, in any order, beside the message that is open",
     },
     back: "The first message that needs you, open to read",
-    fields: "messages: [{ from, subject, preview?, at?: 2026-12-23T09:41, unread?, needsReply?, tag? }], newest first. preview is a short summary, never the whole message.",
+    fields: "messages: [{ from, subject, preview?, at?: 2026-12-23T09:41, unread?, needsReply?, starred?, files?: 2, tag? }], newest first. files is how many came with it. preview is a short summary, never the whole message.",
     example: { type: "inbox", messages: [
       { id: "m1", from: "Maya Okafor", subject: "Runway number before the review", preview: "Can you confirm the number before 10:30? I need it for the second slide.", at: "2026-12-23T09:41", unread: true, needsReply: true },
       { id: "m2", from: "Inês Duarte", subject: "Casa do Rio is free in March", preview: "They can hold it for 18 people until Friday.", at: "2026-12-23T08:55", unread: true, needsReply: true, tag: "Lisbon" },

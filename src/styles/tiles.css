@@ -575,24 +575,61 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
 .uc-picker-days button[aria-current] { box-shadow: inset 0 0 0 1.5px var(--uc-t-accent); font-weight: 600; }
 @media (pointer: coarse) { .uc-picker .uc-picker-days button { height: 2.75rem; } }
 
-/* Inbox: a list beside the open message. A narrow page shows one at a time. */
-.uc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.25rem; min-height: 2.75rem; margin-bottom: 0.75rem; }
-.uc-inbox-tools[hidden] { display: none; }
-.uc-inbox-tools > :is(.uc-select, .uc-all) { margin-inline-start: auto; }
-.uc-view .uc-all { padding-inline: 0.625rem; }
+/* Inbox: one sheet of messages. An open one stands beside them, and on a narrow page takes their place. */
+.uc-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.75rem; }
+.uc-inbox-tools[hidden], .uc-inbox[data-reading] > :is(.uc-inbox-tools, .uc-chosen) { display: none; }
+.uc-view .uc-sort { max-width: 100%; margin-inline-start: auto; }
+.uc-view .uc-sort > span { overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.uc-sort .uc-icon { width: 1.125rem; height: 1.125rem; }
+.uc-picker .uc-picker-name { margin: 0; padding: 0.375rem 0.75rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
+.uc-picker > div + .uc-picker-name { margin-top: 0.375rem; border-top: 1px solid var(--uc-t-line); padding-top: 0.75rem; }
+.uc-picker .uc-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 0.25rem 0.25rem; }
+.uc-picker .uc-choice { justify-content: center; padding-inline: 0.25rem; }
+.uc-view .uc-chosen .uc-all { padding-inline: 0.625rem; }
 /* A mouse has a box on every message all the time. A finger asks for them with Select, or by resting on a message. */
-.uc-inbox-list { --uc-boxes: 0rem; }
-@media (hover: hover) { .uc-inbox-list[data-boxes] { --uc-boxes: 2.375rem; } .uc-view .uc-inbox-tools > .uc-select { display: none; } }
-@media (hover: none) { .uc-inbox-tools > .uc-all { display: none !important; } }
-.uc-inbox-list[data-choosing] { --uc-boxes: 2.375rem; }
-.uc-inbox-list li { position: relative; border-radius: var(--uc-t-radius); }
-.uc-inbox-list li[data-unread]::before { position: absolute; top: 0.875rem; bottom: 0.875rem; left: 0; width: 3px; background: var(--uc-t-accent); content: ""; }
-.uc-message { display: grid !important; width: 100%; grid-template-columns: 2.75rem minmax(0, 1fr) auto; gap: 0.125rem 0.875rem; align-items: start; border-radius: var(--uc-t-radius); padding: 0.75rem 0.75rem 0.75rem calc(0.75rem + var(--uc-boxes)); transition: padding 0.2s var(--uc-t-ease); user-select: none; -webkit-touch-callout: none; }
-.uc-message:hover { background: color-mix(in oklab, var(--uc-t-paper) 60%, transparent); }
-.uc-inbox-list .uc-avatar { width: 2.75rem; height: 2.75rem; grid-row: span 3; font-size: 0.9375rem; }
-.uc-tick { position: absolute !important; z-index: 1; top: 0.75rem; left: 0.125rem; display: grid !important; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: var(--uc-t-radius); }
-@media (hover: none) { .uc-inbox-list:not([data-choosing]) .uc-tick { visibility: hidden; } }
+.uc-inbox { --uc-boxes: 0rem; --uc-edge: 0.875rem; --uc-who: 8.75rem; --uc-marks: 0rem; }
+.uc-inbox-list[data-marks] { --uc-marks: 3.5rem; }
+.uc-inbox[data-choosing] { --uc-boxes: 2.75rem; --uc-edge: 0rem; }
+@media (hover: hover) { .uc-inbox[data-boxes] { --uc-boxes: 2.75rem; --uc-edge: 0rem; } .uc-view .uc-inbox-tools > .uc-select { display: none; } }
+@media (hover: none) { .uc-inbox:not([data-choosing]) :is(.uc-tick, .uc-inbox-head > .uc-all) { visibility: hidden; } }
+.uc-inbox-list { border-radius: var(--uc-t-radius); background: var(--uc-t-paper); }
+.uc-inbox-list > .uc-none { padding: 3rem 1.25rem; text-align: center; }
+.uc-tick, .uc-inbox-head > .uc-all { position: absolute !important; z-index: 1; top: 0; left: 0; display: grid !important; width: 2.75rem; height: 2.5rem; place-items: center; }
+.uc-inbox-list .uc-check { width: 1.0625rem; height: 1.0625rem; }
+.uc-inbox-head { display: none; }
+.uc-inbox-group { position: relative; padding: 0.625rem 1rem 0.125rem calc(var(--uc-boxes) + var(--uc-edge)); }
+.uc-inbox-group .uc-tick { top: 0.5rem; }
+.uc-inbox-group h3 { font-size: 1.25rem; font-weight: 300; letter-spacing: -0.025em; line-height: 2.25rem; overflow-wrap: anywhere; }
+.uc-inbox-group h3 span { color: var(--uc-t-ink-2); font-size: 0.875rem; font-weight: 400; letter-spacing: 0; }
+.uc-inbox-list li { position: relative; box-shadow: inset 0 -1px color-mix(in oklab, var(--uc-t-line) 70%, transparent); }
+.uc-inbox-list > :last-child li:last-child { border-radius: 0 0 var(--uc-t-radius) var(--uc-t-radius); box-shadow: none; }
+.uc-inbox-list li[data-unread]::before { position: absolute; top: 0.5rem; bottom: 0.5rem; left: 0; width: 3px; background: var(--uc-t-accent); content: ""; }
 .uc-inbox-list li[data-chosen] { background: color-mix(in oklab, var(--uc-t-accent) 14%, transparent); }
+/* Three lines: who and when, what about, and how it starts. */
+.uc-message { display: grid !important; width: 100%; grid-template-areas: "from marks time" "subject subject subject" "rest rest rest"; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.0625rem 0.625rem; align-items: start; border-radius: inherit; padding: 0.625rem 1rem 0.6875rem calc(var(--uc-boxes) + var(--uc-edge)); line-height: 1.3125rem; user-select: none; scroll-margin-block: 3rem 1rem; -webkit-touch-callout: none; }
+.uc-message > * { min-width: 0; }
+.uc-message:hover { background: color-mix(in oklab, var(--uc-t-ink) 4%, transparent); }
+.uc-message[aria-current] { background: color-mix(in oklab, var(--uc-t-ink) 9%, transparent); }
+/* The word for “unread” sits after a long name. This keeps it inside, where it takes no room. */
+.uc-from { position: relative; overflow: hidden; grid-area: from; font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+[data-unread] :is(.uc-from, .uc-subject) { font-weight: 640; }
+.uc-about { display: contents; font-size: 0.9375rem; }
+.uc-subject { display: block; overflow: hidden; grid-area: subject; text-overflow: ellipsis; white-space: nowrap; }
+.uc-rest { display: -webkit-box; overflow: hidden; grid-area: rest; -webkit-box-orient: vertical; color: var(--uc-t-ink-2); font-size: 0.875rem; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; }
+[data-preview="long"] .uc-rest { -webkit-line-clamp: 3; line-clamp: 3; }
+/* Why it is here, or which mailbox it is in, before its first words. */
+.uc-flags { margin-inline-end: 0.25rem; font-size: 0.8125rem; }
+.uc-flags b { color: var(--uc-t-hot); font-weight: 550; }
+.uc-flags > span { border-radius: 0.125rem; padding-inline: 0.3125rem; background: color-mix(in oklab, var(--uc-t-ink) 7%, transparent); }
+.uc-marks, .uc-marks > span { position: relative; display: inline-flex; align-items: center; gap: 0.1875rem; color: var(--uc-t-ink-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.uc-marks { height: 1.3125rem; grid-area: marks; justify-content: flex-end; gap: 0.5rem; }
+.uc-marks .uc-icon { width: 0.9375rem; height: 0.9375rem; }
+.uc-marks .uc-star { color: var(--uc-t-accent); }
+.uc-star .uc-icon { fill: currentColor; }
+.uc-inbox-list time { grid-area: time; color: var(--uc-t-ink-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+/* The heading already says who wrote. */
+[data-sort="sender"] > * .uc-from { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+[data-sort="sender"] .uc-message { grid-template-areas: "subject marks time" "rest rest rest"; }
 /* What can be done with the chosen ones takes the place of the controls, and stays while the list goes by. */
 .uc-chosen { position: sticky; z-index: 3; top: 0; margin-bottom: 0.75rem; border-radius: var(--uc-t-radius); padding: 0.25rem; background: var(--uc-t-paper); box-shadow: 0 0.75rem 1.5rem -1rem rgb(0 0 0 / 0.5), 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
 .uc-chosen > div:first-child { display: flex; align-items: center; gap: 0.25rem; }
@@ -600,39 +637,61 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
 .uc-chosen-actions { display: grid; min-height: 3.5rem; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: stretch; border-top: 1px solid var(--uc-t-line); padding-top: 0.25rem; }
 .uc-chosen-actions > p { align-self: center; padding-inline: 0.75rem; color: var(--uc-t-ink-2); font-size: 0.9375rem; }
 /* The few things to do with a message at once lie over its time, for a mouse and the keyboard. */
-.uc-quick { position: absolute; top: 0.375rem; right: 0.375rem; display: none; border-radius: var(--uc-t-radius); background: var(--uc-t-paper); box-shadow: 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
+.uc-quick { position: absolute; top: 0.125rem; right: 0.375rem; display: none; border-radius: var(--uc-t-radius); background: var(--uc-t-paper); box-shadow: 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
 @media (hover: hover) { .uc-inbox-list li:is(:hover, :focus-within) > .uc-quick { display: flex; } }
-.uc-from { overflow: hidden; font-size: 1.0625rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-[data-unread] .uc-from { font-weight: 620; }
-.uc-message > * { min-width: 0; }
-/* The word for “unread” sits after a long name. This keeps it inside, where it takes no room. */
-.uc-message .uc-from { position: relative; }
-.uc-inbox-list time { white-space: nowrap; padding-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
-.uc-subject { overflow: hidden; grid-column: 2 / -1; color: var(--uc-t-ink-2); font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
-.uc-flags { display: flex; flex-wrap: wrap; grid-column: 2 / -1; gap: 0.125rem 0.75rem; color: var(--uc-t-ink-2); font-size: 0.875rem; }
-.uc-flags b { color: var(--uc-t-hot); font-weight: 550; }
-.uc-reader { display: none; align-self: start; border-radius: var(--uc-t-radius); padding: 1.25rem; background: var(--uc-t-paper); }
-.uc-reader h3 { font-size: 1.875rem; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
+.uc-reader { align-self: start; min-width: 0; border-radius: var(--uc-t-radius); padding: 1.25rem; background: var(--uc-t-paper); }
+.uc-reader-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.uc-reader h3 { min-width: 0; font-size: 1.75rem; letter-spacing: -0.035em; line-height: 1.12; overflow-wrap: anywhere; text-wrap: balance; }
+.uc-reader-back { flex-shrink: 0; margin: -0.5rem -0.625rem 0 0; }
+.uc-reader-back .uc-icon { width: 1.25rem; height: 1.25rem; }
 .uc-reader-from { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem !important; }
 .uc-reader-from .uc-avatar { width: 2.75rem; height: 2.75rem; }
 .uc-reader-from > :not(.uc-avatar) { min-width: 0; overflow-wrap: anywhere; }
 .uc-reader-from small { display: block; color: var(--uc-t-ink-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .uc-reader .uc-prose { color: var(--uc-t-ink); }
-/* Room for the message that opens here, lighter than one that is open. */
-.uc-waits { display: grid; min-height: min(26rem, 52dvh); place-content: center; justify-items: center; gap: 0.75rem; font-size: 1.125rem; }
-.uc-waits .uc-icon { width: 3rem; height: 3rem; stroke-width: 1; opacity: 0.45; }
-.uc-reader:has(> .uc-waits) { background: color-mix(in oklab, var(--uc-t-paper) 55%, transparent); }
-.uc-reader-back { margin: 0 0 0.75rem -0.5rem !important; }
 .uc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
-.uc-inbox[data-reading] .uc-reader { display: block; }
 .uc-inbox[data-reading] .uc-inbox-list { display: none; }
-@container uc-view (width >= 48rem) {
-  .uc-inbox { display: grid; grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); gap: 2.5rem; }
-  .uc-inbox .uc-reader, .uc-inbox[data-reading] .uc-inbox-list { display: block; }
-  .uc-message[aria-current] { background: var(--uc-t-paper); }
-  .uc-reader { position: sticky; top: 0; padding: 1.75rem 2rem; }
-  .uc-view .uc-reader-back { display: none; }
+@container uc-view (width >= 47.5rem) {
+  .uc-inbox[data-reading] > .uc-inbox-tools:not([hidden]) { display: flex; }
+  .uc-inbox[data-reading] > .uc-chosen, .uc-inbox[data-reading] .uc-inbox-list { display: block; }
+  .uc-inbox[data-reading] .uc-inbox-panes { display: grid; grid-template-columns: minmax(17.5rem, 21.25rem) minmax(0, 1fr); gap: 1.25rem; }
+  /* A long message scrolls by itself, so its end is never waiting below the last row of the list. */
+  .uc-reader { position: sticky; top: 0; max-height: calc(100dvh - var(--uc-around, 1rem)); overflow-y: auto; overscroll-behavior: contain; padding: 1.5rem 1.75rem; }
+  .uc-inbox[data-choosing] .uc-reader { top: 3.75rem; max-height: calc(100dvh - var(--uc-around, 1rem) - 3.75rem); }
+  .uc-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding-block: 0; }
+  .uc-inbox[data-reading] > .uc-chosen { display: flex; }
+  .uc-chosen > div:first-child > p { min-width: 6rem; }
+  /* The box above the rows does the same. */
+  .uc-inbox:not([data-reading]) > .uc-chosen .uc-all { display: none; }
+  .uc-chosen-actions { min-height: 2.75rem; flex: 1 1 20rem; border-top: 0; padding-top: 0; }
+  /* With nothing open, a message is one line across the page: who, what about and how it starts, and when. */
+  .uc-inbox:not([data-reading]) :is(.uc-inbox-head, .uc-inbox-list .uc-message) { grid-template-areas: "from text marks time"; grid-template-columns: var(--uc-who) minmax(0, 1fr) var(--uc-marks) 4.75rem; gap: 0 1rem; }
+  .uc-inbox:not([data-reading]) .uc-inbox-head { position: sticky; z-index: 2; top: 0; display: grid; height: 2.375rem; border-radius: var(--uc-t-radius) var(--uc-t-radius) 0 0; padding: 0 1rem 0 calc(var(--uc-boxes) + var(--uc-edge)); background: var(--uc-t-paper); box-shadow: inset 0 -1px var(--uc-t-line); }
+  .uc-inbox:not([data-reading])[data-choosing] .uc-inbox-head { position: relative; }
+  .uc-inbox-head > .uc-all { height: 2.375rem; }
+  .uc-inbox-head > button:not(.uc-all) { display: flex; align-items: center; gap: 0.375rem; color: var(--uc-t-ink-2); font-size: 0.8125rem; white-space: nowrap; }
+  .uc-inbox-head > [data-column="sender"] { grid-area: from; }
+  .uc-inbox-head > [data-column="subject"] { grid-area: text; }
+  .uc-inbox-head > [data-column="newest"] { grid-area: time; justify-content: flex-end; }
+  .uc-inbox-head > button:is(:hover, [aria-pressed="true"]):not(.uc-all) { color: var(--uc-t-ink); }
+  .uc-inbox-head > button[aria-pressed="true"] { font-weight: 600; }
+  .uc-inbox-head .uc-icon { width: 0.875rem; height: 0.875rem; }
+  .uc-inbox-head [data-up] .uc-icon { transform: rotate(180deg); }
+  .uc-inbox:not([data-reading]) .uc-message { min-height: 2.5rem; padding-block: 0.5938rem; }
+  .uc-inbox:not([data-reading]) .uc-about { display: block; grid-area: text; }
+  .uc-inbox:not([data-reading]) .uc-inbox-list:not([data-preview="long"]) .uc-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .uc-inbox:not([data-reading]) .uc-inbox-list:not([data-preview="long"]) :is(.uc-subject, .uc-rest) { display: inline; font-size: inherit; }
+  .uc-inbox:not([data-reading]) .uc-inbox-list:not([data-preview="long"]) .uc-rest { margin-inline-start: 0.375rem; }
+  .uc-inbox:not([data-reading]) [data-preview="long"] .uc-rest { -webkit-line-clamp: 2; line-clamp: 2; }
+  .uc-inbox:not([data-reading]) .uc-inbox-list time { font-size: 0.875rem; }
+  @media (hover: hover) { .uc-inbox:not([data-reading]):not([data-choosing]) li:is(:hover, :focus-within):has(> .uc-quick) :is(time, .uc-marks) { visibility: hidden; } }
+  .uc-inbox:not([data-reading]) .uc-inbox-list[data-sort="sender"] .uc-message { grid-template-areas: "text marks time"; grid-template-columns: minmax(0, 1fr) var(--uc-marks) 4.75rem; }
+  .uc-inbox:not([data-reading]) [data-sort="sender"] .uc-inbox-head { --uc-who: 4.5rem; }
 }
+/* On a phone the controls need one line less without the word. Its name is still read aloud. */
+@container uc-view (width < 30rem) { .uc-sort > span { display: none; } }
+@container uc-view (width >= 60rem) { .uc-inbox { --uc-who: 11.5rem; } }
+@media (pointer: coarse) { .uc-inbox-list :is(.uc-tick, .uc-message) { min-height: 2.75rem; } }
 
 /* Calendar */
 .uc-days, .uc-allday, .uc-grid { display: grid; grid-template-columns: 3rem repeat(7, minmax(0, 1fr)); gap: 0 0.375rem; }

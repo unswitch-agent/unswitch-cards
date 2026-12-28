@@ -29,6 +29,10 @@ const PATHS = {
   close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   next: "M9.5 6l6 6-6 6",
   open: "M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4",
+  down: "M12 5v14M6.5 13.5L12 19l5.5-5.5",
+  sort: "M7.5 5v14M4 15.5l3.5 3.5 3.5-3.5M13.5 6.5h7M13.5 12h5M13.5 17.5h3",
+  star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z",
+  clip: "M19.5 11l-8 8a4.7 4.7 0 0 1-6.6-6.6L13 4.3a3.1 3.1 0 0 1 4.4 4.4l-8.1 8.1a1.6 1.6 0 0 1-2.2-2.2L14.3 7.4",
 } as const;
 
 export function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {

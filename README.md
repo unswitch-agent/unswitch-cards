@@ -85,7 +85,7 @@ Squared-segment semicircular goal gauge and hatched vertical comparison columns 
 The package isn't on npm. Install the file attached to a [release](https://github.com/unswitch-agent/unswitch-cards/releases):
 
 ```bash
-npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.4.0/unswitch-cards-0.4.0.tgz zod react react-dom
+npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.5.0/unswitch-cards-0.5.0.tgz zod react react-dom
 ```
 
 Node-only servers validating specs or compiling LLM prompts only need `@unswitch/cards/core` and `zod` (zero React or DOM imports).
@@ -177,7 +177,7 @@ Tiles are the other half of the package: typed data that is drawn at four sizes 
 |---|---|---|---|---|---|
 | `list` | Icon, how many are left to tick | Two or three rows | Three rows with details | Six rows with details | Every row, with ticks |
 | `tasks` | Icon, how many are due | How many are due, and the first of them | The same, beside the week in boxes | The same, above a board | List, board or days |
-| `inbox` | Icon, how many need you | How many need you, and who wrote | The same, beside three rows | The same, above five messages | Filters, list and reader |
+| `inbox` | Icon, how many need you | How many need you, and who wrote | The same, beside three rows | The same, above five messages | A list to sort, with previews, and a reader |
 | `calendar` | The date | What is next | What is next and a line of the day | The same and what follows | Week, month or day |
 | `today` | Icon | The headline | The headline and two lines | The same, and a line of the day | Everything |
 | `note` | Icon | Title and first lines | Title beside the text | Title and passage | All of it |
@@ -206,6 +206,7 @@ const content = validateTile(fromTheAssistant); // throws with the field that is
 ```
 
 - **Only shows.** A tile never fetches, asks or decides. Ticks and moves are handed to the host through `onStatus`, and message actions are drawn by the host. `messageBy` adds the address under a sender's name. A host that has the whole message can draw it with `messageBody`, which is asked only for the message that is open.
+- **Keeps its layout.** `view` and `onView` hold how tasks, a calendar or an inbox are laid out, as one string for the host to keep. For an inbox it names the order and how much of each message shows, such as `sender long`.
 - **Says what was chosen.** `onPick` names the message, task or event the person is on, `onOpen` asks for its details, `onCreate` gives a free half hour and `onRange` the days in view. With `chosen` and `onChosen`, messages can be ticked, several at a time. `tools` and `eventActions` are places for the host's own buttons. Leave any of them out and the page only shows.
 - **Only data.** `validateTile` drops fields it does not know, so markup and links cannot ride along. `compileTilePrompt()` writes the assistant's instructions from the same catalog.
 - **Good to read.** `tileAdvice(content)` says what would read badly, such as three figures in the place of one, or bars with different units. Hand it back to an assistant before you save. What is saved is drawn in any case.

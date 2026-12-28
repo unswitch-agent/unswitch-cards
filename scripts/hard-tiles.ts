@@ -24,7 +24,7 @@ const HARD: Partial<Record<TileType, Record<string, object>>> = {
     none: { items: [] },
   },
   inbox: {
-    long: { messages: rows(9, index => ({ from: `Maximiliane Oberhauser-Fürstenberg ${index}`, subject: LONG, preview: LONG, at: "2026-12-20T09:41", unread: true, needsReply: true })) },
+    long: { messages: rows(9, index => ({ from: `Maximiliane Oberhauser-Fürstenberg ${index}`, subject: LONG, preview: LONG, at: "2026-12-20T09:41", unread: true, needsReply: true, starred: true, files: 128, tag: LONG })) },
     solid: { messages: rows(3, () => ({ from: SOLID, subject: SOLID, unread: true })) },
     none: { messages: [] },
   },

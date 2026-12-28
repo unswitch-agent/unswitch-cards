@@ -434,6 +434,81 @@ describe("tile pages", () => {
     assert.match(all(".uc-reader")[0]?.textContent ?? "", /Full text of Dinner/);
   });
 
+  const MAIL = [
+    { id: "a", from: "Priya Raman", subject: "Re: Kitchen quote", preview: "The new total is on page 3.", at: "2026-12-23T08:00", unread: true, starred: true, files: 2 },
+    { id: "b", from: "Ana Duarte", subject: "Agenda", preview: "Two half days.", at: "2026-12-22T10:00" },
+    { id: "c", from: "Ana Duarte", subject: "Venue", at: "2026-12-21T10:00", files: true as const },
+    { id: "d", from: "Theo Marsh", subject: "Kitchen quote", at: "2026-11-03T10:00", unread: true },
+    { id: "e", from: "City Library", subject: "Two books", at: "2025-11-03T10:00" },
+  ];
+  const listed = () => all("[data-message]").map(node => node.dataset.message).join("");
+  const headings = () => all(".uc-inbox-group h3").map(node => node.textContent);
+
+  it("puts messages in the order someone chose, under headings that say why they are together", () => {
+    const views: string[] = [];
+    render(<TileView content={{ type: "inbox", messages: MAIL }} onView={view => views.push(view)} />);
+    assert.deepEqual([listed(), headings()], ["abcde", ["Today 1", "Yesterday 1", "This week 1", "November 1", "November 2025 1"]]);
+    const sort = (to: string) => { press("Sort by"); press(to); assert.equal(all(".uc-picker").length, 0, "one choice is enough"); };
+    sort("Oldest first");
+    assert.deepEqual([listed(), headings()[0]], ["edcba", "November 2025 1"]);
+    sort("Sender");
+    assert.deepEqual([listed(), headings()], ["bcead", ["Ana Duarte 2", "City Library 1", "Priya Raman 1", "Theo Marsh 1"]]);
+    sort("Subject");
+    assert.deepEqual([listed(), headings()], ["badec", []], "an answer stands beside what it answers");
+    sort("Unread first");
+    assert.deepEqual([listed(), headings()], ["adbce", ["Unread 2", "Read 3"]]);
+    sort("Starred first");
+    assert.deepEqual([listed(), headings()], ["abcde", ["Starred 1", "Not starred 4"]]);
+    sort("With files first");
+    assert.deepEqual([listed(), headings()], ["acbde", ["With files 2", "Without files 3"]]);
+    assert.deepEqual(views, ["oldest short", "sender short", "subject short", "unread short", "starred short", "files short"]);
+    const column = (name: string) => act(() => all(".uc-inbox-head button").find(node => node.textContent?.startsWith(name))?.click());
+    column("Date");
+    column("Date");
+    assert.equal(listed(), "edcba", "the same column again turns the order around");
+    column("From");
+    assert.equal(all(".uc-inbox-head [aria-pressed=true]")[0]?.textContent, "From");
+    render(<TileView key="kept" content={{ type: "inbox", messages: MAIL }} view="subject off" />);
+    assert.deepEqual([listed(), all(".uc-preview").length], ["badec", 0], "a host can bring back the last choice");
+    render(<TileView key="odd" content={{ type: "inbox", messages: MAIL }} view="by color" />);
+    assert.equal(listed(), "abcde");
+  });
+
+  it("shows how a message starts, its star and its files, and offers no order that changes nothing", () => {
+    render(<TileView content={{ type: "inbox", messages: MAIL }} />);
+    assert.match(all("[data-message=a]")[0]?.textContent ?? "", /Priya Raman, Unread.*Re: Kitchen quote The new total is on page 3\..*Starred.*Files: 2/);
+    assert.match(all("[data-message=c]")[0]?.textContent ?? "", /With files/);
+    press("Sort by");
+    press("Long");
+    assert.deepEqual([all(".uc-picker").length, all("[data-preview=long]").length], [1, 1], "the window stays, so the effect can be seen");
+    press("Off");
+    assert.equal(all(".uc-preview").length, 0);
+    act(() => { dom.window.document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    assert.equal(all(".uc-picker").length, 0);
+    render(<TileView key="plain" content={{ type: "inbox", messages: [{ id: "x", from: "Ana", subject: "Hello" }] }} />);
+    press("Sort by");
+    assert.deepEqual(all(".uc-usual").map(node => node.textContent), ["Newest first", "Oldest first", "Sender", "Subject"]);
+    assert.equal(headings().length, 0, "nothing says when it came");
+  });
+
+  it("ticks everything under one heading, and Shift goes by the order on screen", () => {
+    let chosen: string[] = [];
+    const draw = () => render(<TileView content={{ type: "inbox", messages: MAIL }} view="sender short" chosen={chosen} onChosen={ids => { chosen = ids; }} messageBody={() => null} />);
+    const click = (query: string, held: object = {}) => { act(() => { all(query)[0]?.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, ...held })); }); draw(); };
+    const group = '[aria-label="Choose all: Ana Duarte"]';
+    draw();
+    click(group);
+    assert.deepEqual([chosen, all(group)[0]?.getAttribute("aria-checked")], [["b", "c"], "true"]);
+    click('[aria-label="Choose Ana Duarte, Venue"]');
+    assert.equal(all(group)[0]?.getAttribute("aria-checked"), "mixed");
+    click(group);
+    click(group);
+    assert.deepEqual(chosen, []);
+    click('[aria-label="Choose Ana Duarte, Venue"]');
+    click('[aria-label="Choose Priya Raman, Re: Kitchen quote"]', { shiftKey: true });
+    assert.deepEqual(chosen, ["a", "c", "e"], "from Ana over the library to Priya");
+  });
+
   it("colors events by calendar when there are several, and sets apart what is over", () => {
     const events = [
       { id: "a", title: "Standup", start: "2026-12-23T08:00", end: "2026-12-23T08:30", tag: "Work" }, { id: "b", title: "Review", start: "2026-12-23T15:00", tag: "Work" },
@@ -484,7 +559,7 @@ describe("tile pages", () => {
     act(() => { all(".uc-inbox")[0]?.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     assert.deepEqual(chosen, [], "Escape lets go of the ticks before it closes the message");
     draw();
-    click(".uc-inbox-tools .uc-all");
+    click(".uc-inbox-head .uc-all");
     assert.equal(chosen.length, 4);
     click(".uc-chosen .uc-all");
     assert.equal(chosen.length, 0);
