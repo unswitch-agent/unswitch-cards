@@ -95,7 +95,12 @@ function SortMenu({ messages, sort, preview, onChange }: { messages: readonly In
   </>;
 }
 
-interface Group { name?: string; messages: InboxMessage[] }
+interface Group {
+  name?: string;
+  /** The one to look at first, such as today. */
+  first?: boolean;
+  messages: InboxMessage[];
+}
 
 /** The messages under headings that say why they are together. */
 function useGroups(messages: readonly InboxMessage[], sort: InboxSort): Group[] {
@@ -117,11 +122,18 @@ function useGroups(messages: readonly InboxMessage[], sort: InboxSort): Group[] 
       case "files": return message.files ? strings.withFiles : strings.withoutFiles;
     }
   };
+  const comesFirst = (message: InboxMessage) => {
+    switch (sort) {
+      case "newest": case "oldest": return !!message.at && mailAge(message.at, now) === "today";
+      case "unread": case "starred": case "files": return !!message[sort];
+      default: return false;
+    }
+  };
   const groups: Group[] = [];
   for (const message of inboxInOrder(messages, sort, locale)) {
     const name = nameOf(message), last = groups.at(-1);
     if (last && last.name === name) last.messages.push(message);
-    else groups.push({ name, messages: [message] });
+    else groups.push({ name, first: comesFirst(message), messages: [message] });
   }
   return groups;
 }
@@ -222,11 +234,11 @@ export function InboxView({ content: { messages }, view, onView, messageBy, mess
               {onChosen && <button type="button" className="uc-all" role="checkbox" aria-checked={checked[listed]} aria-label={strings.chooseAll} title={strings.chooseAll} onClick={all}><Check status={listed} /></button>}
               {head(strings.from, "sender")}{head(strings.subject, "subject")}{head(strings.date, "newest", "oldest")}
             </div>
-            {groups.map(({ name, messages: together }, index) => {
+            {groups.map(({ name, first, messages: together }, index) => {
               const ids = together.map(({ id }) => id), state = box(ids);
               return (
                 <div key={name ?? index} role={name === undefined ? undefined : "group"} aria-label={name}>
-                  {name !== undefined && <div className="uc-inbox-group">
+                  {name !== undefined && <div className="uc-inbox-group" data-tone={first ? "today" : undefined}>
                     {onChosen && <button type="button" className="uc-tick" role="checkbox" aria-checked={checked[state]} aria-label={strings.chooseGroup.replace("{name}", name)} onClick={() => tickAll(ids, state !== "done")}><Check status={state} /></button>}
                     <h3><bdi>{name}</bdi> <span>{ids.length}</span></h3>
                   </div>}
@@ -238,6 +250,7 @@ export function InboxView({ content: { messages }, view, onView, messageBy, mess
                           {onChosen && <button type="button" className="uc-tick" role="checkbox" aria-checked={own} aria-label={strings.choose.replace("{name}", `${sender}, ${subject}`)} onClick={event => tick(id, event.shiftKey)}><Check status={own ? "done" : "todo"} /></button>}
                           <button type="button" className="uc-message" data-message={id} aria-current={open === id || undefined} {...hold.on(id)} onContextMenu={event => { if (finger.current && onChosen) event.preventDefault(); }}
                             onClick={event => { if (hold.was()) return; if (onChosen && (event.metaKey || event.ctrlKey || event.shiftKey || choosing && finger.current)) tick(id, event.shiftKey); else setOpen(id); }}>
+                            <Avatar name={sender} />
                             <span className="uc-from"><bdi>{sender}</bdi>{unread && <span className="uc-hidden">, {strings.unread}</span>}</span>
                             <span className="uc-about">
                               <span className="uc-subject"><bdi>{subject}</bdi></span>

@@ -17,6 +17,8 @@
   --uc-t-dye-from: 0;
   --uc-t-dye-to: 0.52;
   --uc-t-marker: #ffeea8;
+  /* How much color there is behind words of that same color. */
+  --uc-t-wash: 13%;
   --uc-t-fill-accent: #185ccc;
   --uc-t-fill-deep: #10213c;
   --uc-t-fill-hot: #c2381f;
@@ -37,6 +39,7 @@
   --uc-t-dye-from: 0.74;
   --uc-t-dye-to: 1;
   --uc-t-marker: #463e10;
+  --uc-t-wash: 40%;
   --uc-t-fill-deep: #1d2b49;
   --uc-t-shade: #000;
   --uc-t-fill-tint: #1c3a72;
@@ -210,6 +213,20 @@ li[data-struck] .uc-row-text > bdi { color: var(--uc-soft); text-decoration: lin
 .uc-avatar[data-shade="4"] { background: #45556f; }
 .uc-tile:is([data-tone="accent"], [data-tone="deep"], [data-tone="hot"]) .uc-avatar { background: rgb(255 255 255 / 0.18); }
 .uc-tile[data-size="wide"] .uc-avatar { width: 1.75rem; height: 1.75rem; }
+/* In a list the same five colors are quieter: a wash of the color, and words in it that are as dark or as light as they have to be. */
+.uc-label, .uc-inbox .uc-avatar { --uc-hue: var(--uc-t-fill-accent); background: color-mix(in oklab, var(--uc-hue) var(--uc-t-wash), var(--uc-t-paper)); color: oklch(from var(--uc-hue) clamp(calc(var(--uc-t-dye-from) + 0.06), l, calc(var(--uc-t-dye-to) - 0.05)) c h / 1); }
+:is(.uc-label, .uc-inbox .uc-avatar)[data-shade="1"] { --uc-hue: #0b857d; }
+:is(.uc-label, .uc-inbox .uc-avatar)[data-shade="2"] { --uc-hue: #8a3f8f; }
+:is(.uc-label, .uc-inbox .uc-avatar)[data-shade="3"] { --uc-hue: #b9530f; }
+:is(.uc-label, .uc-inbox .uc-avatar)[data-shade="4"] { --uc-hue: #45556f; }
+.uc-label { display: block; width: fit-content; max-width: 100%; overflow: hidden; border-radius: var(--uc-t-radius); padding: 0.125rem 0.5rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; line-height: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
+.uc-task[data-status="done"] .uc-label { --uc-hue: var(--uc-t-ink-2); font-weight: 400; }
+/* The name of a group stands on a band of its own color, so it is easy to find while the list goes by. */
+.uc-inbox-group, .uc-lane-head { --uc-band: color-mix(in oklab, var(--uc-t-ink-2) 7%, color-mix(in oklab, var(--uc-t-fill-tint) 24%, var(--uc-t-paper))); --uc-band-ink: color-mix(in oklab, var(--uc-t-ink) 60%, var(--uc-t-ink-2)); background: var(--uc-band); color: var(--uc-band-ink); }
+:is(.uc-inbox-group, .uc-lane-head)[data-tone="today"] { --uc-band: color-mix(in oklab, var(--uc-t-fill-accent) var(--uc-t-wash), var(--uc-t-paper)); --uc-band-ink: color-mix(in oklab, var(--uc-t-accent) 70%, var(--uc-t-ink)); }
+:is(.uc-inbox-group, .uc-lane-head)[data-tone="late"] { --uc-band: color-mix(in oklab, var(--uc-t-fill-hot) calc(var(--uc-t-wash) * 0.85), var(--uc-t-paper)); --uc-band-ink: color-mix(in oklab, var(--uc-t-hot) 90%, var(--uc-t-ink)); }
+.uc-view :is(.uc-inbox-group, .uc-lane-head) h3 { display: block; margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.375rem; }
+.uc-view :is(.uc-inbox-group, .uc-lane-head) h3 span { display: inline-block; min-width: 1.375rem; margin-inline-start: 0.25rem; border-radius: 1rem; padding-inline: 0.375rem; background: var(--uc-band-ink); color: var(--uc-t-paper); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 0.0625rem; }
 
 /* The back of a small tile: a few words, and what the tile is below them. */
 .uc-tiny { display: flex; min-height: 0; flex: 1; flex-flow: column wrap; align-content: flex-start; justify-content: center; gap: 0.125rem; overflow: hidden; }
@@ -455,6 +472,7 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-task-text small { display: block; margin-top: 0.125rem; color: var(--uc-t-ink-2); font-size: 0.875rem; letter-spacing: 0; }
 /* Words keep the look they were written in. Their own color keeps its hue, and is only as light or dark as can be read here. */
 .uc-task-text strong { font-weight: 650; }
+.uc-task-text .uc-label { margin-bottom: 0.25rem; }
 .uc-task-text u { text-underline-offset: 0.15em; }
 .uc-task-text code { border-radius: 0.1875rem; padding: 0.0625rem 0.25rem; background: color-mix(in oklab, var(--uc-t-ink) 8%, transparent); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.875em; letter-spacing: 0; box-decoration-break: clone; }
 .uc-task-text mark { background: var(--uc-t-marker); color: inherit; }
@@ -463,9 +481,9 @@ button.uc-task-text { display: block; min-height: 2.75rem; border-radius: var(--
 .uc-task[data-picked] { box-shadow: inset 0 0 0 2px var(--uc-t-accent); }
 .uc-listing .uc-row-value { font-size: 1rem; }
 :is(.uc-task, .uc-listing li) > [role="checkbox"], .uc-task-box { display: grid !important; width: 2.75rem; height: 2.75rem; flex-shrink: 0; place-items: center; margin: -0.375rem 0 -0.375rem -0.75rem; }
-.uc-view .uc-check { width: 1.375rem; height: 1.375rem; color: var(--uc-t-ink-2); }
+.uc-view .uc-check { width: 1.375rem; height: 1.375rem; border-radius: 0.1875rem; color: var(--uc-t-ink-2); }
 .uc-view .uc-check[data-status="done"] { color: var(--uc-t-paper); }
-:is(.uc-task, .uc-listing li)[data-status="done"] bdi { color: var(--uc-t-ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
+:is(.uc-task[data-status="done"] .uc-task-name, .uc-listing li[data-status="done"] bdi) { color: var(--uc-t-ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
 
 .uc-lanes { display: grid; gap: 1.75rem; }
 .uc-lane h3 { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.625rem; }
@@ -505,12 +523,47 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
 @media (hover: hover) { .uc-task:not([data-dayless]):hover .uc-due[data-none] span, .uc-due[data-none]:focus-visible span { display: inline; } }
 
 /* One list: everything about a task is on one line. */
-.uc-lanes[data-view="list"], .uc-columns .uc-task { max-width: 60rem; }
+.uc-columns .uc-task { max-width: 60rem; }
 :is(.uc-lanes[data-view="list"], .uc-columns) .uc-task { border-bottom: 1px solid var(--uc-t-line); border-radius: 0; padding-inline: 0; }
 :is(.uc-lanes[data-view="list"], .uc-columns) .uc-task > :first-child { margin-inline-start: 0; }
 :is(.uc-lanes[data-view="list"], .uc-columns) .uc-task { grid-template-columns: 2.75rem minmax(0, 1fr); }
-.uc-lanes[data-view="list"] .uc-task { grid-template: auto / 2.75rem minmax(0, 1fr) auto; column-gap: 0.25rem; }
-.uc-lanes[data-view="list"] .uc-task-foot { grid-column: 3; }
+/* In a list each day is a sheet, and what a task belongs to, its name and its day have columns of their own. */
+.uc-lanes[data-view="list"] { --uc-edge: 0.4375rem; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.uc-lanes[data-view="list"] .uc-lane { border-radius: var(--uc-t-radius); background: var(--uc-t-paper); }
+.uc-lanes[data-view="list"] .uc-lane[data-over] { outline: 2px solid var(--uc-t-accent); outline-offset: 2px; }
+.uc-lane-head { display: flex; min-height: 2.625rem; align-items: center; justify-content: space-between; gap: 1rem; border-radius: var(--uc-t-radius) var(--uc-t-radius) 0 0; padding: 0.375rem calc(var(--uc-edge) + 0.6875rem); }
+.uc-lane-head h3 { flex-shrink: 0; }
+.uc-lane-head p { overflow: hidden; font-size: 0.875rem; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.uc-lanes[data-view="list"] .uc-task { grid-template: auto / 2.75rem minmax(0, 1fr) auto; column-gap: 0.125rem; padding-inline: var(--uc-edge) calc(var(--uc-edge) + 0.6875rem); }
+.uc-lanes[data-view="list"] .uc-task:last-child { border-bottom: 0; }
+.uc-lanes[data-view="list"] .uc-task-name { font-weight: 500; }
+.uc-lanes[data-view="list"] .uc-task-foot { min-height: 2rem; grid-column: 3; justify-content: flex-end; }
+/* The day stands at the edge. What else can be done comes up before it. */
+.uc-lanes[data-view="list"] .uc-task-more { order: -1; }
+.uc-lanes[data-view="list"] .uc-due { background: none !important; font-size: 0.875rem !important; }
+.uc-lanes[data-view="list"] .uc-due:not([data-none], [data-quiet]) { padding-inline: 0 !important; }
+.uc-lanes[data-view="list"] .uc-due:not([data-none], [data-quiet]) .uc-icon { display: none; }
+.uc-lanes[data-view="list"] .uc-due[data-tone="today"]:not([data-quiet]) { color: var(--uc-t-accent) !important; }
+.uc-lanes[data-view="list"] button.uc-due:hover { color: var(--uc-t-ink) !important; }
+@media (hover: hover) { .uc-lanes[data-view="list"] .uc-task:not(:hover, :focus-within) .uc-due:is([data-none], [data-quiet]) { opacity: 0; } }
+@container uc-view (width >= 34rem) {
+  .uc-lanes[data-view="list"] { --uc-edge: 0.6875rem; }
+  .uc-lanes[data-view="list"] .uc-task { padding-block: 0.25rem; }
+  .uc-lanes[data-view="list"] .uc-task > :first-child { margin-block: 0; }
+  [data-view="list"][data-labels] .uc-task-text { display: grid; grid-template-columns: var(--uc-label) minmax(0, 1fr); align-content: center; align-items: center; column-gap: 0.875rem; }
+  [data-view="list"][data-labels] .uc-task-text > * { grid-column: 2; }
+  [data-view="list"][data-labels] .uc-task-text > .uc-label { grid-row: 1 / span 2; grid-column: 1; margin: 0; }
+}
+/* Where it is narrow, the name has the whole line. The label and the day share the last one. */
+@container uc-view (width < 34rem) {
+  .uc-lanes[data-view="list"] .uc-task { grid-template-rows: auto auto; }
+  .uc-lanes[data-view="list"] .uc-task > :first-child { grid-row: 1; align-self: start; }
+  .uc-lanes[data-view="list"] .uc-task > .uc-task-text { display: flex; flex-direction: column; justify-content: center; grid-row: 1; }
+  .uc-lanes[data-view="list"] .uc-task:is([data-labelled], :has(.uc-due:not([data-none], [data-quiet]))) > .uc-task-text { grid-column: 2 / -1; }
+  .uc-lanes[data-view="list"] .uc-label { max-width: calc(100% - 6.5rem); order: 1; margin: 0.375rem 0 0.25rem; }
+  .uc-lanes[data-view="list"] .uc-task:not([data-labelled]):has(.uc-due:not([data-none], [data-quiet])) > .uc-task-foot { grid-row: 2; }
+  .uc-lanes[data-view="list"] [data-labelled] > .uc-task-foot { grid-row: 1; align-self: end; }
+}
 /* On a narrow page the details say the status, so the words get its room. A tap on the words opens them. */
 @container uc-view (width < 34rem) { .uc-lanes[data-view="list"] .uc-details + select { display: none; } }
 
@@ -587,34 +640,38 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
 .uc-picker .uc-choice { justify-content: center; padding-inline: 0.25rem; }
 .uc-view .uc-chosen .uc-all { padding-inline: 0.625rem; }
 /* A mouse has a box on every message all the time. A finger asks for them with Select, or by resting on a message. */
-.uc-inbox { --uc-boxes: 0rem; --uc-edge: 0.875rem; --uc-who: 8.75rem; --uc-marks: 0rem; }
+.uc-inbox { --uc-boxes: 0rem; --uc-edge: 1.25rem; --uc-who: 8.75rem; --uc-marks: 0rem; --uc-face: 2.25rem; --uc-tick: 3.75rem; }
 .uc-inbox-list[data-marks] { --uc-marks: 3.5rem; }
-.uc-inbox[data-choosing] { --uc-boxes: 2.75rem; --uc-edge: 0rem; }
-@media (hover: hover) { .uc-inbox[data-boxes] { --uc-boxes: 2.75rem; --uc-edge: 0rem; } .uc-view .uc-inbox-tools > .uc-select { display: none; } }
+.uc-inbox[data-choosing] { --uc-boxes: 3.25rem; --uc-edge: 0rem; }
+@media (hover: hover) { .uc-inbox[data-boxes] { --uc-boxes: 3.25rem; --uc-edge: 0rem; } .uc-view .uc-inbox-tools > .uc-select { display: none; } }
 @media (hover: none) { .uc-inbox:not([data-choosing]) :is(.uc-tick, .uc-inbox-head > .uc-all) { visibility: hidden; } }
 .uc-inbox-list { border-radius: var(--uc-t-radius); background: var(--uc-t-paper); }
 .uc-inbox-list > .uc-none { padding: 3rem 1.25rem; text-align: center; }
-.uc-tick, .uc-inbox-head > .uc-all { position: absolute !important; z-index: 1; top: 0; left: 0; display: grid !important; width: 2.75rem; height: 2.5rem; place-items: center; }
+.uc-tick, .uc-inbox-head > .uc-all { position: absolute !important; z-index: 1; top: 0; left: 0.5rem; display: grid !important; width: 2.75rem; height: var(--uc-tick); place-items: center; }
 .uc-inbox-list .uc-check { width: 1.0625rem; height: 1.0625rem; }
 .uc-inbox-head { display: none; }
-.uc-inbox-group { position: relative; padding: 0.625rem 1rem 0.125rem calc(var(--uc-boxes) + var(--uc-edge)); }
-.uc-inbox-group .uc-tick { top: 0.5rem; }
-.uc-inbox-group h3 { font-size: 1.25rem; font-weight: 300; letter-spacing: -0.025em; line-height: 2.25rem; overflow-wrap: anywhere; }
-.uc-inbox-group h3 span { color: var(--uc-t-ink-2); font-size: 0.875rem; font-weight: 400; letter-spacing: 0; }
+.uc-inbox-group { position: relative; min-height: 2.625rem; padding: 0.625rem 1rem 0.625rem calc(var(--uc-boxes) + var(--uc-edge)); overflow-wrap: anywhere; }
+.uc-inbox-head + div > .uc-inbox-group { border-radius: var(--uc-t-radius) var(--uc-t-radius) 0 0; }
+.uc-inbox-group .uc-tick { height: 2.625rem; }
 .uc-inbox-list li { position: relative; box-shadow: inset 0 -1px color-mix(in oklab, var(--uc-t-line) 70%, transparent); }
-.uc-inbox-list > :last-child li:last-child { border-radius: 0 0 var(--uc-t-radius) var(--uc-t-radius); box-shadow: none; }
-.uc-inbox-list li[data-unread]::before { position: absolute; top: 0.5rem; bottom: 0.5rem; left: 0; width: 3px; background: var(--uc-t-accent); content: ""; }
+.uc-inbox-list li:last-child { box-shadow: none; }
+.uc-inbox-list > :last-child li:last-child { border-radius: 0 0 var(--uc-t-radius) var(--uc-t-radius); }
+.uc-inbox-list li[data-unread]::before { position: absolute; top: calc(var(--uc-tick) / 2 - 0.21875rem); left: 0.4375rem; width: 0.4375rem; height: 0.4375rem; border-radius: 1rem; background: var(--uc-t-accent); content: ""; }
 .uc-inbox-list li[data-chosen] { background: color-mix(in oklab, var(--uc-t-accent) 14%, transparent); }
 /* Three lines: who and when, what about, and how it starts. */
-.uc-message { display: grid !important; width: 100%; grid-template-areas: "from marks time" "subject subject subject" "rest rest rest"; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.0625rem 0.625rem; align-items: start; border-radius: inherit; padding: 0.625rem 1rem 0.6875rem calc(var(--uc-boxes) + var(--uc-edge)); line-height: 1.3125rem; user-select: none; scroll-margin-block: 3rem 1rem; -webkit-touch-callout: none; }
+.uc-message { display: grid !important; width: 100%; grid-template-areas: "face from marks time" "face subject subject subject" "face rest rest rest"; grid-template-columns: var(--uc-face) minmax(0, 1fr) auto auto; gap: 0.0625rem 0.75rem; align-items: start; border-radius: inherit; padding: 0.625rem 1rem 0.6875rem calc(var(--uc-boxes) + var(--uc-edge)); line-height: 1.3125rem; user-select: none; scroll-margin-block: 3rem 1rem; -webkit-touch-callout: none; }
 .uc-message > * { min-width: 0; }
+.uc-message > .uc-avatar { width: var(--uc-face); height: var(--uc-face); grid-area: face; margin-top: 0.125rem; }
 .uc-message:hover { background: color-mix(in oklab, var(--uc-t-ink) 4%, transparent); }
-.uc-message[aria-current] { background: color-mix(in oklab, var(--uc-t-ink) 9%, transparent); }
+.uc-message[aria-current] { background: color-mix(in oklab, var(--uc-t-accent) 12%, transparent); }
 /* The word for “unread” sits after a long name. This keeps it inside, where it takes no room. */
-.uc-from { position: relative; overflow: hidden; grid-area: from; font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
-[data-unread] :is(.uc-from, .uc-subject) { font-weight: 640; }
+.uc-from { position: relative; overflow: hidden; grid-area: from; color: var(--uc-quiet); font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+/* What was read steps back a little, so what is new stands out. */
+.uc-inbox-list { --uc-quiet: color-mix(in oklab, var(--uc-t-ink) 70%, var(--uc-t-ink-2)); }
+[data-unread] :is(.uc-from, .uc-subject) { color: var(--uc-t-ink); font-weight: 650; }
+.uc-inbox-list [data-unread] time { color: var(--uc-t-accent); font-weight: 600; }
 .uc-about { display: contents; font-size: 0.9375rem; }
-.uc-subject { display: block; overflow: hidden; grid-area: subject; text-overflow: ellipsis; white-space: nowrap; }
+.uc-subject { display: block; overflow: hidden; grid-area: subject; color: var(--uc-quiet); text-overflow: ellipsis; white-space: nowrap; }
 .uc-rest { display: -webkit-box; overflow: hidden; grid-area: rest; -webkit-box-orient: vertical; color: var(--uc-t-ink-2); font-size: 0.875rem; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; }
 [data-preview="long"] .uc-rest { -webkit-line-clamp: 3; line-clamp: 3; }
 /* Why it is here, or which mailbox it is in, before its first words. */
@@ -629,7 +686,8 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
 .uc-inbox-list time { grid-area: time; color: var(--uc-t-ink-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 /* The heading already says who wrote. */
 [data-sort="sender"] > * .uc-from { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-[data-sort="sender"] .uc-message { grid-template-areas: "subject marks time" "rest rest rest"; }
+[data-sort="sender"] .uc-message { grid-template-areas: "subject marks time" "rest rest rest"; grid-template-columns: minmax(0, 1fr) auto auto; }
+[data-sort="sender"] .uc-avatar { display: none; }
 /* What can be done with the chosen ones takes the place of the controls, and stays while the list goes by. */
 .uc-chosen { position: sticky; z-index: 3; top: 0; margin-bottom: 0.75rem; border-radius: var(--uc-t-radius); padding: 0.25rem; background: var(--uc-t-paper); box-shadow: 0 0.75rem 1.5rem -1rem rgb(0 0 0 / 0.5), 0 0 0 1px color-mix(in oklab, var(--uc-t-ink) 10%, transparent); }
 .uc-chosen > div:first-child { display: flex; align-items: center; gap: 0.25rem; }
@@ -665,7 +723,9 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
   .uc-inbox:not([data-reading]) > .uc-chosen .uc-all { display: none; }
   .uc-chosen-actions { min-height: 2.75rem; flex: 1 1 20rem; border-top: 0; padding-top: 0; }
   /* With nothing open, a message is one line across the page: who, what about and how it starts, and when. */
-  .uc-inbox:not([data-reading]) :is(.uc-inbox-head, .uc-inbox-list .uc-message) { grid-template-areas: "from text marks time"; grid-template-columns: var(--uc-who) minmax(0, 1fr) var(--uc-marks) 4.75rem; gap: 0 1rem; }
+  .uc-inbox:not([data-reading]) { --uc-face: 1.875rem; --uc-tick: 3rem; }
+  .uc-inbox:not([data-reading]) :is(.uc-inbox-head, .uc-inbox-list .uc-message) { grid-template-areas: "face from text marks time"; grid-template-columns: var(--uc-face) var(--uc-who) minmax(0, 1fr) var(--uc-marks) 4.75rem; gap: 0 1rem; }
+  .uc-inbox:not([data-reading]) .uc-inbox-head + div > .uc-inbox-group { border-radius: 0; }
   .uc-inbox:not([data-reading]) .uc-inbox-head { position: sticky; z-index: 2; top: 0; display: grid; height: 2.375rem; border-radius: var(--uc-t-radius) var(--uc-t-radius) 0 0; padding: 0 1rem 0 calc(var(--uc-boxes) + var(--uc-edge)); background: var(--uc-t-paper); box-shadow: inset 0 -1px var(--uc-t-line); }
   .uc-inbox:not([data-reading])[data-choosing] .uc-inbox-head { position: relative; }
   .uc-inbox-head > .uc-all { height: 2.375rem; }
@@ -677,7 +737,8 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
   .uc-inbox-head > button[aria-pressed="true"] { font-weight: 600; }
   .uc-inbox-head .uc-icon { width: 0.875rem; height: 0.875rem; }
   .uc-inbox-head [data-up] .uc-icon { transform: rotate(180deg); }
-  .uc-inbox:not([data-reading]) .uc-message { min-height: 2.5rem; padding-block: 0.5938rem; }
+  .uc-inbox:not([data-reading]) .uc-message { min-height: 3rem; padding-block: 0.8438rem; }
+  .uc-inbox:not([data-reading]) .uc-message > .uc-avatar { margin-block: -0.28125rem; }
   .uc-inbox:not([data-reading]) .uc-about { display: block; grid-area: text; }
   .uc-inbox:not([data-reading]) .uc-inbox-list:not([data-preview="long"]) .uc-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .uc-inbox:not([data-reading]) .uc-inbox-list:not([data-preview="long"]) :is(.uc-subject, .uc-rest) { display: inline; font-size: inherit; }
@@ -686,7 +747,7 @@ button.uc-due:hover { background: color-mix(in oklab, var(--uc-t-ink) 14%, trans
   .uc-inbox:not([data-reading]) .uc-inbox-list time { font-size: 0.875rem; }
   @media (hover: hover) { .uc-inbox:not([data-reading]):not([data-choosing]) li:is(:hover, :focus-within):has(> .uc-quick) :is(time, .uc-marks) { visibility: hidden; } }
   .uc-inbox:not([data-reading]) .uc-inbox-list[data-sort="sender"] .uc-message { grid-template-areas: "text marks time"; grid-template-columns: minmax(0, 1fr) var(--uc-marks) 4.75rem; }
-  .uc-inbox:not([data-reading]) [data-sort="sender"] .uc-inbox-head { --uc-who: 4.5rem; }
+  .uc-inbox:not([data-reading]) [data-sort="sender"] .uc-inbox-head { grid-template-areas: "from text marks time"; grid-template-columns: 4.5rem minmax(0, 1fr) var(--uc-marks) 4.75rem; }
 }
 /* On a phone the controls need one line less without the word. Its name is still read aloud. */
 @container uc-view (width < 30rem) { .uc-sort > span { display: none; } }
