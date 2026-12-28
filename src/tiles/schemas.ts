@@ -49,7 +49,7 @@ const tasks = rows({ title: words(300), status: z.preprocess(value => value ?? "
 export const TILE_SCHEMAS = {
   list: z.object({ type: z.literal("list"), items: rows({ title: words(300), detail: maybe(300), value: maybe(40), done: flag }, 200) }),
   tasks: z.object({ type: z.literal("tasks"), items: tasks }),
-  inbox: z.object({ type: z.literal("inbox"), messages: rows({ from: words(120), subject: words(300), preview: maybe(1_200), at: z.preprocess(value => value || undefined, moment.optional()), unread: flag, needsReply: flag, tag: maybe(40) }, 100) }),
+  inbox: z.object({ type: z.literal("inbox"), messages: rows({ from: words(120), subject: words(300), preview: maybe(1_200), at: z.preprocess(value => value || undefined, moment.optional()), unread: flag, needsReply: flag, starred: flag, files: z.preprocess(value => value || undefined, z.union([z.literal(true), z.number().int().min(1).max(999)]).optional()), tag: maybe(40) }, 100) }),
   calendar: z.object({ type: z.literal("calendar"), events }),
   today: z.object({ type: z.literal("today"), headline: words(200), text: maybe(2_000), events: events.optional(), tasks: tasks.optional() }),
   note: z.object({ type: z.literal("note"), title: maybe(200), text: words(8_000) }),

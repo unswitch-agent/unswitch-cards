@@ -13,7 +13,7 @@ import { useNarrow } from "./width.js";
 
 export interface TileViewProps extends Actions {
   content: TileContent;
-  /** How tasks or a calendar are laid out. The host can keep it for next time. */
+  /** How tasks, a calendar or an inbox are laid out, and in which order. The host can keep it for next time. */
   view?: string;
   onView?: (view: string) => void;
   /** Ticks a row or moves a task. Without it, the page is only for reading. */
@@ -35,7 +35,7 @@ export interface TileViewProps extends Actions {
   open?: string;
   /** What can be done with the open message. */
   messageActions?: (message: InboxMessage) => ReactNode;
-  /** Shows an open message instead of its preview. No message opens by itself then, because its text may have to be fetched. */
+  /** Shows an open message instead of its preview. It is only asked for the message that is open, because its text may have to be fetched. */
   messageBody?: (message: InboxMessage) => ReactNode;
   /** What can be done with the chosen event. */
   eventActions?: (event: CalendarEvent) => ReactNode;
@@ -142,7 +142,7 @@ function View({ content, view, onView, onStatus, onDue, onAdd, chosen, onChosen,
   switch (content.type) {
     case "tasks": return content.items.length ? <TasksView items={content.items} view={view} onView={onView} onStatus={onStatus} onDue={onDue} onAdd={onAdd} {...actions} /> : <p className="uc-none">{strings.empty}</p>;
     case "list": return content.items.length ? <ListView content={content} onStatus={onStatus} /> : <p className="uc-none">{strings.empty}</p>;
-    case "inbox": return <InboxView content={content} open={open} messageBy={messageBy} messageActions={messageActions} messageBody={messageBody} chosen={chosen} onChosen={onChosen} chosenActions={chosenActions} quickActions={quickActions} {...actions} />;
+    case "inbox": return <InboxView content={content} view={view} onView={onView} open={open} messageBy={messageBy} messageActions={messageActions} messageBody={messageBody} chosen={chosen} onChosen={onChosen} chosenActions={chosenActions} quickActions={quickActions} {...actions} />;
     case "calendar": return <CalendarView content={content} view={view} onView={onView} eventActions={eventActions} onCreate={onCreate} movable={movable} onMove={onMove} onRange={onRange} {...actions} />;
     case "today": return <TodayView content={content} onStatus={onStatus} />;
     case "note": return <div className="uc-page">{content.title && <h3>{content.title}</h3>}<p className="uc-prose">{content.text}</p>{children}</div>;

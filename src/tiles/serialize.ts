@@ -9,7 +9,7 @@ export function tileToMarkdown(content: TileContent): string {
   switch (content.type) {
     case "list": return content.items.map(({ title, detail, value, done }) => (done === undefined ? "- " : box(done)) + line(title, detail, value)).join("\n");
     case "tasks": return content.items.map(({ title, status, due, who, group }) => box(status === "done") + line(title, status === "doing" ? "doing" : undefined, due && `due ${due}`, who, group)).join("\n");
-    case "inbox": return content.messages.map(({ from, subject, at, unread, needsReply, tag, preview }) => `- **${from}**: ${line(subject, at, unread ? "unread" : undefined, needsReply ? "needs a reply" : undefined, tag)}${preview ? `\n  ${preview.replace(/\n/g, "\n  ")}` : ""}`).join("\n");
+    case "inbox": return content.messages.map(({ from, subject, at, unread, needsReply, starred, files, tag, preview }) => `- **${from}**: ${line(subject, at, unread ? "unread" : undefined, needsReply ? "needs a reply" : undefined, starred ? "starred" : undefined, files === true ? "with files" : files ? `files: ${files}` : undefined, tag)}${preview ? `\n  ${preview.replace(/\n/g, "\n  ")}` : ""}`).join("\n");
     case "calendar": return content.events.map(({ title, start, end, place }) => `- ${line(end ? `${start} to ${end}` : start, title, place)}`).join("\n");
     case "today": return [`# ${content.headline}`, content.text, content.events?.length ? tileToMarkdown({ type: "calendar", events: content.events }) : undefined, content.tasks?.length ? tileToMarkdown({ type: "tasks", items: content.tasks }) : undefined].filter(Boolean).join("\n\n");
     case "note": return [content.title && `# ${content.title}`, content.text].filter(Boolean).join("\n\n");
