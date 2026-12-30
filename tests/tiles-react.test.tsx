@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { act, type ReactNode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TileDayField, type TileFaces, TileFace, TileHost, TileSides, TileView, useLiveTiles } from "../src/react/tiles/index.js";
-import { at, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES } from "../src/tiles/index.js";
+import { at, type InboxMessage, TILE_CATALOG, TILE_EXAMPLE_NOW, TILE_SIZES, TILE_TYPES } from "../src/tiles/index.js";
 
 let dom: JSDOM;
 let root: Root;
@@ -456,6 +456,21 @@ describe("tile pages", () => {
     act(() => all("[data-message=a]")[0]?.click());
     assert.deepEqual([...new Set(read)], ["a"]);
     assert.match(all(".uc-reader")[0]?.textContent ?? "", /Full text of Dinner/);
+  });
+
+  it("tells the host about a filter, so it can add what it had not listed", () => {
+    const asked: unknown[] = [], old = { id: "old", from: "Theo", subject: "From March", unread: true };
+    const draw = (messages: object[], unread?: number) => render(<TileView content={{ type: "inbox", messages: [{ id: "new", from: "Ana", subject: "Read already" }, ...messages] as InboxMessage[] }} counts={unread === undefined ? undefined : { unread }} onFilter={filter => asked.push(filter)} />);
+    draw([], 120);
+    assert.match(text(), /Unread120/, "the button is there although no listed message is unread");
+    press("Unread120");
+    assert.deepEqual([asked, all("[data-message]").length], [["unread"], 0]);
+    draw([old], 120);
+    assert.deepEqual(all("[data-message]").map(node => node.dataset.message), ["old"], "what the host adds shows under the filter");
+    press("Unread120");
+    assert.deepEqual([asked, all("[data-message]").length], [["unread", undefined], 2]);
+    draw([], 0);
+    assert.ok(!text().includes("Unread"), "a filter that would show nothing stays away");
   });
 
   const MAIL = [
