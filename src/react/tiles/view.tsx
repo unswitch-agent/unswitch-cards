@@ -1,4 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
+import type { InboxFilter } from "../../tiles/mail.js";
 import { at, eventsOn, isDay, tasksInOrder, upcoming } from "../../tiles/time.js";
 import type { CalendarEvent, InboxMessage, TaskStatus, TileContent, TileContentMap } from "../../tiles/types.js";
 import { CalendarView } from "./calendar.js";
@@ -22,6 +23,10 @@ export interface TileViewProps extends Actions {
   onDue?: (id: string, due: string | null) => void;
   /** Saves a new task, on the day it was written in. Answer false when it could not be saved, and the words stay in the field. */
   onAdd?: (title: string, due?: string) => unknown;
+  /** An inbox was narrowed to some of its messages, or shows all of them again. A host that holds more than it lists can add the rest. */
+  onFilter?: (filter: InboxFilter | undefined) => void;
+  /** How many messages each filter finds, where the host knows of more than it lists. Without it, the listed ones are counted. */
+  counts?: Partial<Record<InboxFilter, number>>;
   /** The messages with a tick. With `onChosen`, every message gets a box, and Shift ticks all in between. */
   chosen?: readonly string[];
   onChosen?: (ids: string[]) => void;
@@ -137,12 +142,12 @@ function TodayView({ content: { headline, text, events, tasks }, onStatus }: { c
   );
 }
 
-function View({ content, view, onView, onStatus, onDue, onAdd, chosen, onChosen, chosenActions, quickActions, open, messageBy, messageActions, messageBody, eventActions, onCreate, movable, onMove, onRange, children, ...actions }: TileViewProps) {
+function View({ content, view, onView, onStatus, onDue, onAdd, onFilter, counts, chosen, onChosen, chosenActions, quickActions, open, messageBy, messageActions, messageBody, eventActions, onCreate, movable, onMove, onRange, children, ...actions }: TileViewProps) {
   const { strings } = useTileHost();
   switch (content.type) {
     case "tasks": return content.items.length ? <TasksView items={content.items} view={view} onView={onView} onStatus={onStatus} onDue={onDue} onAdd={onAdd} {...actions} /> : <p className="uc-none">{strings.empty}</p>;
     case "list": return content.items.length ? <ListView content={content} onStatus={onStatus} /> : <p className="uc-none">{strings.empty}</p>;
-    case "inbox": return <InboxView content={content} view={view} onView={onView} open={open} messageBy={messageBy} messageActions={messageActions} messageBody={messageBody} chosen={chosen} onChosen={onChosen} chosenActions={chosenActions} quickActions={quickActions} {...actions} />;
+    case "inbox": return <InboxView content={content} view={view} onView={onView} onFilter={onFilter} counts={counts} open={open} messageBy={messageBy} messageActions={messageActions} messageBody={messageBody} chosen={chosen} onChosen={onChosen} chosenActions={chosenActions} quickActions={quickActions} {...actions} />;
     case "calendar": return <CalendarView content={content} view={view} onView={onView} eventActions={eventActions} onCreate={onCreate} movable={movable} onMove={onMove} onRange={onRange} {...actions} />;
     case "today": return <TodayView content={content} onStatus={onStatus} />;
     case "note": return <div className="uc-page">{content.title && <h3>{content.title}</h3>}<p className="uc-prose">{content.text}</p>{children}</div>;

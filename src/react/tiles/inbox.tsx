@@ -1,5 +1,5 @@
 import { type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { inboxInOrder, inboxLook, INBOX_PREVIEWS, type InboxPreview, INBOX_SORTS, type InboxSort, mailAge } from "../../tiles/mail.js";
+import { type InboxFilter, inboxInOrder, inboxLook, INBOX_FILTERS, INBOX_PREVIEWS, type InboxPreview, INBOX_SORTS, type InboxSort, mailAge } from "../../tiles/mail.js";
 import type { InboxMessage, TileContentMap, TileStrings } from "../../tiles/types.js";
 import { Check } from "./blocks.js";
 import { useFinger } from "./finger.js";
@@ -13,6 +13,8 @@ export interface InboxViewProps extends Actions {
   open?: string;
   view?: string;
   onView?: (view: string) => void;
+  onFilter?: (filter: InboxFilter | undefined) => void;
+  counts?: Partial<Record<InboxFilter, number>>;
   messageBy?: (message: InboxMessage) => string | undefined;
   messageActions?: (message: InboxMessage) => ReactNode;
   messageBody?: (message: InboxMessage) => ReactNode;
@@ -139,12 +141,13 @@ function useGroups(messages: readonly InboxMessage[], sort: InboxSort): Group[] 
 }
 
 /** A list of mail. An open message stands beside it, and on a narrow page takes its place. */
-export function InboxView({ content: { messages }, view, onView, messageBy, messageActions, messageBody, open: first, chosen = [], onChosen, chosenActions, quickActions, onPick, tools, empty }: InboxViewProps) {
+export function InboxView({ content: { messages }, view, onView, onFilter, counts, messageBy, messageActions, messageBody, open: first, chosen = [], onChosen, chosenActions, quickActions, onPick, tools, empty }: InboxViewProps) {
   const { strings, moment } = useTileHost();
   const [own, setOwn] = useState<string>();
   const { sort, preview } = inboxLook(view ?? own);
   const arrange = (sort: InboxSort, preview: InboxPreview) => { const next = `${sort} ${preview}`; setOwn(next); onView?.(next); };
-  const [filter, setFilter] = useState<"needsReply" | "unread">();
+  const [filter, setFilter] = useState<InboxFilter>();
+  const narrow = (to: InboxFilter | undefined) => { setFilter(to); onFilter?.(to); };
   const [open, setOpened] = useState(first);
   const setOpen = (id: string | undefined) => { setOpened(id); onPick?.(id); };
   /** On a touch screen the boxes only show while choosing. A mouse always has them. */
@@ -157,7 +160,7 @@ export function InboxView({ content: { messages }, view, onView, messageBy, mess
   const shown = groups.flatMap(group => group.messages);
   const message = messages.find(item => item.id === open);
   // A filter that would show nothing is only in the way.
-  const filters = (["needsReply", "unread"] as const).map(value => ({ value, count: messages.filter(item => item[value]).length })).filter(({ value, count }) => count || value === filter);
+  const filters = INBOX_FILTERS.map(value => ({ value, count: counts?.[value] ?? messages.filter(item => item[value]).length })).filter(({ value, count }) => count || value === filter);
   const choosing = !!onChosen && (started || chosen.length > 0);
   const every = shown.length > 0 && shown.every(({ id }) => chosen.includes(id));
   const tick = (id: string, through = false) => {
@@ -213,7 +216,7 @@ export function InboxView({ content: { messages }, view, onView, messageBy, mess
       <div className="uc-inbox-tools" hidden={choosing}>
         {tools}
         {filters.length > 0 && <div className="uc-choices" role="group" aria-label={strings.show}>{filters.map(({ value, count }) => (
-          <button key={value} type="button" className="uc-choice" aria-pressed={filter === value} onClick={() => { setFilter(filter === value ? undefined : value); setOpen(undefined); }}>{strings[value]}<span>{count}</span></button>
+          <button key={value} type="button" className="uc-choice" aria-pressed={filter === value} onClick={() => { narrow(filter === value ? undefined : value); setOpen(undefined); }}>{strings[value]}<span>{count}</span></button>
         ))}</div>}
         {onChosen && shown.length > 0 && <button type="button" className="uc-choice uc-select" onClick={() => { setStarted(true); land(".uc-chosen .uc-all, .uc-inbox-head .uc-all"); }}>{strings.select}</button>}
         <SortMenu messages={messages} sort={sort} preview={preview} onChange={arrange} />

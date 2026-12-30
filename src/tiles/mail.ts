@@ -6,6 +6,10 @@ export type InboxSort = (typeof INBOX_SORTS)[number];
 export const INBOX_PREVIEWS = ["off", "short", "long"] as const;
 export type InboxPreview = (typeof INBOX_PREVIEWS)[number];
 
+/** What an inbox can be narrowed to. */
+export const INBOX_FILTERS = ["needsReply", "unread"] as const;
+export type InboxFilter = (typeof INBOX_FILTERS)[number];
+
 const one = <T extends string>(names: readonly T[], value: string | undefined, usual: T) => names.find(name => name === value) ?? usual;
 
 /** How an inbox is laid out, as one value a host can keep: the order, then how much of each message shows. */

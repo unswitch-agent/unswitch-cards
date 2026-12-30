@@ -85,7 +85,7 @@ Squared-segment semicircular goal gauge and hatched vertical comparison columns 
 The package isn't on npm. Install the file attached to a [release](https://github.com/unswitch-agent/unswitch-cards/releases):
 
 ```bash
-npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.6.0/unswitch-cards-0.6.0.tgz zod react react-dom
+npm install https://github.com/unswitch-agent/unswitch-cards/releases/download/v0.7.0/unswitch-cards-0.7.0.tgz zod react react-dom
 ```
 
 Node-only servers validating specs or compiling LLM prompts only need `@unswitch/cards/core` and `zod` (zero React or DOM imports).
@@ -207,6 +207,7 @@ const content = validateTile(fromTheAssistant); // throws with the field that is
 
 - **Only shows.** A tile never fetches, asks or decides. Ticks and moves are handed to the host through `onStatus`, and message actions are drawn by the host. `messageBy` adds the address under a sender's name. A host that has the whole message can draw it with `messageBody`, which is asked only for the message that is open.
 - **Keeps its layout.** `view` and `onView` hold how tasks, a calendar or an inbox are laid out, as one string for the host to keep. For an inbox it names the order and how much of each message shows, such as `sender long`.
+- **Filters more than it lists.** `onFilter` says that an inbox was narrowed, such as to `unread`. A host that lists only the newest messages can then add the others, and `counts` puts the whole number on the button from the start.
 - **Says what was chosen.** `onPick` names the message, task or event the person is on, `onOpen` asks for its details, `onCreate` gives a free half hour and `onRange` the days in view. With `chosen` and `onChosen`, messages can be ticked, several at a time. `tools` and `eventActions` are places for the host's own buttons. Leave any of them out and the page only shows.
 - **Only data.** `validateTile` drops fields it does not know, so markup and links cannot ride along. `compileTilePrompt()` writes the assistant's instructions from the same catalog.
 - **Good to read.** `tileAdvice(content)` says what would read badly, such as three figures in the place of one, or bars with different units. Hand it back to an assistant before you save. What is saved is drawn in any case.
