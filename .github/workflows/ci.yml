@@ -19,6 +19,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Check that no commit of the pull request carries attribution to Claude
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-attribution.mjs --commits HEAD^1..HEAD^2 # The base and the head of the merge commit under test.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.24.0'
